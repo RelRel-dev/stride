@@ -186,7 +186,7 @@ export function chordPcs(spec, sr, n) {
     return s;
   };
   const out = [];
-  let first = 0;
+  let first = 0, low = 999;
   for (let iter = 0; iter < 5; iter++) {
     let best = -1, bs = 0;
     for (let m = 36; m <= 96; m++) { const s = sal(m); if (s > bs) { bs = s; best = m; } }
@@ -194,6 +194,7 @@ export function chordPcs(spec, sr, n) {
     if (!first) first = bs;
     if (bs < first * 0.28) break;
     out.push(best % 12);
+    if (best < low) low = best;
     // remove its harmonics
     const f = 440 * 2 ** ((best - 69) / 12);
     for (let h = 1; h <= 8; h++) {
@@ -201,6 +202,7 @@ export function chordPcs(spec, sr, n) {
       for (let i = Math.floor(b - w); i <= Math.ceil(b + w); i++) if (i >= 0 && i < mag.length) mag[i] *= h === 1 ? 0.1 : h % 2 ? 0.6 : 0.35;
     }
   }
+  out.low = low < 999 ? low : null;
   return out;
 }
 
@@ -253,7 +255,7 @@ function tick(buf, spec) {
   }
 
   const level = Math.min(1, Math.sqrt(rms / 0.15));
-  const frame = { t: now, rms, level, gate, midi: stable ? midi : null, raw: midi, cents, clarity, onset: state.onset, chord, muted };
+  const frame = { t: now, rms, level, gate, midi: stable ? midi : null, raw: midi, cents, clarity, onset: state.onset, chord, chordLow: chord?.low ?? null, muted };
   for (const fn of listeners) fn(frame);
 }
 

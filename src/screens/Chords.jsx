@@ -56,9 +56,9 @@ function Hand({ hand, fingerNotes }) {
   );
 }
 
-export default function Chords({ nav }) {
-  const [root, setRoot] = useState('C');
-  const [qid, setQid] = useState('maj');
+export default function Chords({ nav, init }) {
+  const [root, setRoot] = useState(init?.root || 'C');
+  const [qid, setQid] = useState(init?.qid || 'maj');
   const [sharp, setSharp] = useState(false);
   const [more, setMore] = useState(false);
   const [hand, setHand] = useState('rh');
@@ -92,7 +92,7 @@ export default function Chords({ nav }) {
   const from = shown[0].midi - (shown[0].midi % 12);
 
   return (
-    <Page title="Chords" nav={nav} className="chordspage">
+    <Page title="Chords" nav={nav} className="chordspage" right={<button className="chip" onClick={() => nav.go('namechord')}>What chord is this?</button>}>
       <div className="finder">
         <label className="search">
           <span className="glabel">Find a chord</span>

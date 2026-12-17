@@ -49,6 +49,7 @@ const TILES = [
   { id: 'learn', name: 'Learn to read', sub: 'Step-by-step lessons, start here', icon: 'learn' },
   { id: 'library', name: 'Songs', sub: 'Gospel, soul, swing, classical', icon: 'song' },
   { id: 'chords', name: 'Chords', sub: 'Every chord, every key', icon: 'chord' },
+  { id: 'namechord', name: 'What chord is this?', sub: 'Play it, Stride names it', icon: 'chord' },
   { id: 'arps', name: 'Arpeggios', sub: 'Hand position with fingering', icon: 'arp' },
   { id: 'flash', name: 'Flashcards', sub: 'Learns which notes trip you up', icon: 'card' },
   { id: 'circle', name: 'Circle of fifths', sub: 'See how keys connect', icon: 'circle' },

@@ -4,6 +4,7 @@ import { Home, Library, SongDetail, Arpeggios, CircleScreen, Techniques, Progres
 import Flashcards from './screens/Flashcards.jsx';
 import Learn from './screens/Learn.jsx';
 import Chords from './screens/Chords.jsx';
+import NameChord from './screens/NameChord.jsx';
 
 export default function App() {
   const [stack, setStack] = useState([{ name: 'home' }]);
@@ -20,7 +21,8 @@ export default function App() {
     case 'play': view = <Player key={top.piece.id + (top.k || '')} piece={top.piece} next={top.next} onExit={nav.back} />; break;
     case 'library': view = <Library nav={nav} />; break;
     case 'song': view = <SongDetail nav={nav} song={top.song} />; break;
-    case 'chords': view = <Chords nav={nav} />; break;
+    case 'chords': view = <Chords nav={nav} init={top.init} />; break;
+    case 'namechord': view = <NameChord nav={nav} />; break;
     case 'arps': view = <Arpeggios nav={nav} />; break;
     case 'learn': view = <Learn nav={nav} />; break;
     case 'flash': view = <Flashcards nav={nav} />; break;
