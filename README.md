@@ -1,0 +1,18 @@
+# Stride
+
+Learn to read sheet music at the piano. Prop your phone on the stand (landscape), play what glows, and the music follows you.
+
+## Run locally
+    npm install
+    npm run dev
+
+## Deploy (same as your other apps)
+Push this folder to a new GitHub repo, then import it in Vercel. Vercel detects Vite automatically
+(build: `npm run build`, output: `dist`). The mic needs HTTPS, which Vercel gives you.
+
+## Where things live
+- `src/music/songs.js`: the song catalog. Add your own songs here in the compact note format described at the top of `src/music/piece.js`.
+- `src/music/builders.js`: warm-ups, arpeggios, chord drills, progressions, techniques, flashcard pool.
+- `src/music/theory.js`: spelling, keys, chords, roman numerals, circle of fifths.
+- `src/audio/engine.js`: Rhodes synth, metronome, mic pitch detection (YIN) and chord detection.
+- `src/components/Staff.jsx`: the notation renderer. `Player.jsx`: wait mode and flow mode.
