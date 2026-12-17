@@ -23,11 +23,12 @@ function ledgers(staff, step) {
   return out;
 }
 
-function Event({ ev, x, g, color, fingerColor, names, single }) {
+function Event({ ev, x, g, color, fingerColor, names, single, hideRests }) {
   const staff = ev.staff;
   if (!g.staffs.includes(staff)) return null;
   const top = staff === 't' ? g.T0 : g.B0;
   if (ev.rest) {
+    if (hideRests) return null;
     if (single && ev.voice === 'lh' && g.staffs.length === 1) return null;
     const y = top + (ev.kind === 'w' ? 10 : 20);
     return <text x={x} y={y} className="mus" fontSize="40" fill="var(--ink3)" textAnchor="middle" dominantBaseline="central">{REST[ev.kind]}{ev.dotted ? '.' : ''}</text>;
@@ -66,7 +67,7 @@ function Event({ ev, x, g, color, fingerColor, names, single }) {
     if (ev.kind === 'w' && hollow) { /* whole: no stem */ }
     if (ev.dotted) els.push(<circle key={'d' + i} cx={hx + 11} cy={n.step % 2 === 0 ? y - 5 : y} r="1.9" fill={color} />);
     if (accX[i] != null) els.push(<text key={'a' + i} x={accX[i]} y={y + ACC_DY[ev.show[i]]} className="mus" fontSize="22" fill={color} textAnchor="middle" dominantBaseline="central">{ACC_GLYPH[ev.show[i]]}</text>);
-    if (names) els.push(<text key={'n' + i} x={hx + (ev.dotted ? 17 : 10)} y={y + 1} fontSize="8.5" fill="var(--ink2)" dominantBaseline="central">{LETTERS[n.L]}{accPretty(n.acc)}</text>);
+    if (names) els.push(<text key={'n' + i} x={hx + (ev.dotted ? 17 : 10)} y={y + 1} fontSize="10.5" fill="var(--ink2)" dominantBaseline="central">{LETTERS[n.L]}{accPretty(n.acc)}</text>);
   });
   if (ev.kind !== 'w') {
     const sx = up ? x + 5.7 : x - 5.7;
@@ -151,9 +152,9 @@ export function StaffBody({ piece, g, cur, status, names }) {
         const fc = isCur ? 'var(--honey)' : 'var(--ink2)';
         return (
           <g key={s.i} className={isCur ? 'cur' : ''}>
-            {s.sym && <text x={s.x - 6} y={topY - 46 - Math.max(0, ((s.rh?.fingers?.length || 0) - 2) * 11)} className="sym" fill={isCur ? 'var(--honey)' : 'var(--ink2)'}>{pretty(s.sym)}</text>}
-            {s.rh && <Event ev={s.rh} x={s.x} g={g} color={color} fingerColor={fc} names={names} />}
-            {s.lh && <Event ev={s.lh} x={s.x} g={g} color={color} fingerColor={fc} names={names} single />}
+            {s.sym && <text x={s.x - 6} y={topY - 46 - Math.max(0, ((s.rh?.fingers?.length || (g.staffs.length === 1 ? s.lh?.fingers?.length : 0) || 0) - 1) * 11)} className="sym" fill={isCur ? 'var(--honey)' : 'var(--ink2)'}>{pretty(s.sym)}</text>}
+            {s.rh && <Event ev={s.rh} x={s.x} g={g} color={color} fingerColor={fc} names={names} hideRests={piece.hideRests} />}
+            {s.lh && <Event ev={s.lh} x={s.x} g={g} color={color} fingerColor={fc} names={names} single hideRests={piece.hideRests} />}
           </g>
         );
       })}

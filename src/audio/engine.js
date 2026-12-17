@@ -219,9 +219,11 @@ function tick(buf, spec) {
 
   // onset: sharp rise in loudness
   state.rmsHist.push(rms);
-  if (state.rmsHist.length > 5) state.rmsHist.shift();
+  if (state.rmsHist.length > 8) state.rmsHist.shift();
+  // catches a fresh strike, including the same key played again while the last one is still ringing
   const recentMin = Math.min(...state.rmsHist.slice(0, -1));
-  if (!muted && rms > gate && rms > recentMin * 1.7 && rms - recentMin > gate * 0.5) state.onset = now;
+  const prev = state.rmsHist[state.rmsHist.length - 2] ?? 0;
+  if (!muted && rms > gate && rms > recentMin * 1.4 && rms > prev * 1.15 && rms - recentMin > gate * 0.3 && now - state.onset > 90) state.onset = now;
 
   let midi = null, cents = 0, clarity = 0;
   if (!muted && rms > gate) {

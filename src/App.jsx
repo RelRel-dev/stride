@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import Player from './components/Player.jsx';
-import { Home, Library, SongDetail, Chords, Arpeggios, CircleScreen, Techniques, Progressions, Settings } from './screens/Screens.jsx';
+import { Home, Library, SongDetail, Arpeggios, CircleScreen, Techniques, Progressions, Settings } from './screens/Screens.jsx';
 import Flashcards from './screens/Flashcards.jsx';
+import Learn from './screens/Learn.jsx';
+import Chords from './screens/Chords.jsx';
 
 export default function App() {
   const [stack, setStack] = useState([{ name: 'home' }]);
@@ -20,6 +22,7 @@ export default function App() {
     case 'song': view = <SongDetail nav={nav} song={top.song} />; break;
     case 'chords': view = <Chords nav={nav} />; break;
     case 'arps': view = <Arpeggios nav={nav} />; break;
+    case 'learn': view = <Learn nav={nav} />; break;
     case 'flash': view = <Flashcards nav={nav} />; break;
     case 'circle': view = <CircleScreen nav={nav} />; break;
     case 'tech': view = <Techniques nav={nav} />; break;

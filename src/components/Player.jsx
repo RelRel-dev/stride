@@ -12,7 +12,7 @@ export default function Player({ piece, onExit, next }) {
   const settings = useMemo(getSettings, []);
   const hasRh = piece.slices.some((s) => s.rh && !s.rh.rest);
   const hasLh = piece.slices.some((s) => s.lh && !s.lh.rest);
-  const [mode, setMode] = useState('wait');
+  const [mode, setMode] = useState(piece.mode || 'wait');
   const [listen, setListen] = useState(piece.listen && (piece.listen === 'rh' ? hasRh : hasLh) ? piece.listen : hasRh ? 'rh' : 'lh');
   const [phase, setPhase] = useState('ready');
   const [cur, setCur] = useState(-1);

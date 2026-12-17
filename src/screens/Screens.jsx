@@ -46,6 +46,7 @@ const sigText = (key) => {
 
 /* ---------------- Home ---------------- */
 const TILES = [
+  { id: 'learn', name: 'Learn to read', sub: 'Step-by-step lessons, start here', icon: 'learn' },
   { id: 'library', name: 'Songs', sub: 'Gospel, soul, swing, classical', icon: 'song' },
   { id: 'chords', name: 'Chords', sub: 'Every chord, every key', icon: 'chord' },
   { id: 'arps', name: 'Arpeggios', sub: 'Hand position with fingering', icon: 'arp' },
@@ -64,6 +65,7 @@ function Icon({ kind }) {
     card: <><rect x="12" y="6" width="36" height="30" rx="5" fill="none" stroke="currentColor" strokeWidth="1.5" /><rect x="8" y="10" width="36" height="30" rx="5" fill="var(--panel)" stroke="currentColor" strokeWidth="1.5" />{h(26, 25)}</>,
     circle: <>{[...Array(12)].map((_, i) => <circle key={i} cx={30 + 15 * Math.cos((i * Math.PI) / 6)} cy={21 + 15 * Math.sin((i * Math.PI) / 6)} r="3.2" fill={keyColor(i, 68, 40)} />)}</>,
     prog: <><path d="M8 30 C 18 8, 30 8, 34 22 S 48 34, 54 12" fill="none" stroke="currentColor" strokeWidth="1.6" />{[8, 34, 54].map((x, i) => <circle key={i} cx={x} cy={[30, 22, 12][i]} r="3.4" fill="currentColor" />)}</>,
+    learn: <>{lines}<text x='4' y='14' fontSize='9' fill='currentColor' fontWeight='700'>E G B D F</text>{h(14, 34)}{h(28, 28)}{h(42, 22)}</>,
     tech: <><path d="M14 36 v-16 a3 3 0 0 1 6 0 v-6 a3 3 0 0 1 6 0 v-2 a3 3 0 0 1 6 0 v4 a3 3 0 0 1 6 0 v14 c0 6 -4 8 -9 8 h-6 c-5 0 -9 -2 -9 -2z" fill="none" stroke="currentColor" strokeWidth="1.5" /></>,
   }[kind];
   return <svg viewBox="0 0 60 42" className="ticon" aria-hidden="true">{k}</svg>;
@@ -78,7 +80,8 @@ export function Home({ nav }) {
             <h1>Stride</h1>
             <p>Read music at the piano. Prop your phone on the stand, play what glows, and the music follows you.</p>
             <div className="row">
-              <button className="primary" onClick={() => nav.go('library')}>Pick a song</button>
+              <button className="primary" onClick={() => nav.go('learn')}>Start learning</button>
+              <button className="ghost" onClick={() => nav.go('library')}>Pick a song</button>
               <button className="ghost" onClick={() => nav.go('settings')}>Mic check</button>
             </div>
           </div>
@@ -181,52 +184,6 @@ export function SongDetail({ nav, song }) {
           <p className="fine">The line traces the song’s chords around the circle. Close together means a simple, homey progression.</p>
         </div>
       </div>
-    </Page>
-  );
-}
-
-/* ---------------- Chords ---------------- */
-const ROOTS_FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-const ROOTS_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'Gb', 'G', 'G#', 'A', 'A#', 'B'];
-
-export function Chords({ nav }) {
-  const [ri, setRi] = useState(0);
-  const [sharp, setSharp] = useState(false);
-  const [qid, setQid] = useState('maj');
-  const root = (sharp ? ROOTS_SHARP : ROOTS_FLAT)[ri];
-  const notes = rootVoicing(root, qid, 60);
-  const fRh = chordFingers(notes.length > 5 ? notes.slice(0, 5) : notes, 'rh');
-  const lhNotes = rootVoicing(root, qid, 48).slice(0, 4);
-  const fLh = chordFingers(lhNotes, 'lh');
-  const piece = useMemo(() => buildPiece({ id: 'cv', key: { tonic: 'C', mode: 'major' }, time: [4, 4], staves: 'treble', spacing: 0.4, rh: `@${root}${Q[qid].sym} [${notes.map((n) => spell(n) + n.oct).join(' ')}]w:${fRh.join(',')} | ${notes.map((n, i) => spell(n) + n.oct + 'q:' + fRh[i]).join(' ')}` }), [root, qid]);
-  const keys = keysContaining(root, qid);
-  const fingersMap = Object.fromEntries(notes.map((n, i) => [n.midi, fRh[i]]));
-  const groups = uniq(QUALITIES.map((q) => q.group));
-  return (
-    <Page title="Chords" nav={nav} right={<button className={'chip' + (sharp ? ' on' : '')} onClick={() => setSharp(!sharp)}>{sharp ? '♯ spelling' : '♭ spelling'}</button>}>
-      <div className="pick roots">{(sharp ? ROOTS_SHARP : ROOTS_FLAT).map((r, i) => <button key={r} className={'kbtn' + (i === ri ? ' on' : '')} style={{ '--kc': keyColor((i * 7) % 12, 64, 34) }} onClick={() => setRi(i)}>{pretty(r)}</button>)}</div>
-      {groups.map((g) => (
-        <div key={g} className="pick quals"><span className="glabel">{g}</span>{QUALITIES.filter((q) => q.group === g).map((q) => <button key={q.id} className={'chip' + (q.id === qid ? ' on' : '')} onClick={() => setQid(q.id)}>{q.name}</button>)}</div>
-      ))}
-      <div className="chordview">
-        <div className="cv-staff"><Staff piece={piece} cur={-1} status={{}} focus={0.08} /></div>
-        <div className="cv-info">
-          <h2>{pretty(root)}{pretty(Q[qid].sym)} <span>{pretty(root)} {Q[qid].name.toLowerCase()}</span></h2>
-          <ul className="tones">
-            {notes.map((n, i) => <li key={i}><b>{pcName(n)}</b><span>{INTERVAL_NAMES[Q[qid].iv[i].join(',')]}</span><em>RH {fRh[i] ?? '–'} · LH {fLh[i] ?? '–'}</em></li>)}
-          </ul>
-          <div className="row">
-            <button className="primary" onClick={() => nav.go('play', { piece: chordPiece(root, qid, 'rh') })}>Practice right hand</button>
-            <button className="ghost" onClick={() => nav.go('play', { piece: chordPiece(root, qid, 'lh') })}>Left hand</button>
-            <button className="ghost" onClick={() => { A.playChord(notes.map((n) => n.midi), 0, 1.6, 0.0); notes.forEach((n, i) => A.playNote(n.midi, A.getCtx().currentTime + 1.4 + i * 0.32, 0.5)); }}>Hear it</button>
-          </div>
-        </div>
-      </div>
-      <Keyboard from={notes[0].midi - (notes[0].midi % 12)} to={Math.max(notes[0].midi - (notes[0].midi % 12) + 23, notes[notes.length - 1].midi + 1)} lit={notes.map((n) => n.midi)} fingers={fingersMap} />
-      <h3>Keys this chord lives in</h3>
-      {keys.length ? (
-        <div className="keylist">{keys.map(({ key, numeral }) => <span key={key.tonic + key.mode} className="kchip2" style={{ '--kc': keyColor(keyCircleIdx(key), 64, 34) }}><b>{numeral}</b> in {keyLabel(key)}</span>)}</div>
-      ) : <p className="fine">This one isn’t built from a plain major or natural minor scale. It shows up as a borrowed or passing chord, which is exactly why it sounds spicy.</p>}
     </Page>
   );
 }

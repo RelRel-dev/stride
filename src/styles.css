@@ -273,3 +273,44 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--honey); }
 .tag { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--rose); background: rgba(214,157,148,.12); border-radius: 999px; padding: 1px 8px; }
 .tag.soft { color: var(--honey); background: rgba(221,176,102,.12); }
 .linkish { color: var(--honey); text-decoration: underline; font-size: inherit; min-height: 0; padding: 0; }
+
+/* learn */
+.learnwrap { display: grid; grid-template-columns: minmax(0, 250px) minmax(0, 1fr); gap: clamp(16px, 3vw, 36px); align-items: start; }
+.lessonlist { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; }
+.lessonlist .glabel { display: block; width: auto; margin: 12px 0 4px; }
+.lesson { display: flex; gap: 10px; align-items: center; text-align: left; width: 100%; min-height: 40px; padding: 6px 10px; border-radius: 12px; color: var(--ink2); font-size: 14px; }
+.lesson.on { background: var(--panel2); color: var(--ink); }
+.lesson .num { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--panel); color: var(--ink3); }
+.lesson.done .num { background: color-mix(in srgb, var(--sage) 30%, var(--panel)); color: var(--sage); }
+.lesson.on .num { background: var(--honey); color: #2a1d12; }
+.lessonbody h2 { font-size: clamp(26px, 3.4vw, 36px); margin: 4px 0 8px; }
+.lessonbody p { max-width: 62ch; margin: 0 0 10px; color: var(--ink); }
+.mnemonic { font-family: var(--soft); font-style: italic; font-size: clamp(22px, 3vw, 30px); color: var(--honey); margin: 6px 0 12px; }
+.lessonstaff { height: 200px; border-radius: 22px; background: rgba(239,227,207,.035); overflow: hidden; position: relative; margin: 8px 0; }
+.notechips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.tip2 { color: var(--ink2) !important; border-left: 3px solid var(--honey); padding-left: 12px; font-size: 15px; }
+@media (max-width: 640px) { .learnwrap { grid-template-columns: 1fr; } .lessonlist { position: static; } }
+
+/* chord finder */
+.finder { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.search { display: flex; flex-direction: column; gap: 4px; max-width: 420px; }
+.search .glabel { width: auto; }
+.search input { font: 17px var(--sans); min-height: 46px; padding: 0 16px; border-radius: 14px; border: 0; background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.search input::placeholder { color: var(--ink3); }
+.pianopick { position: relative; display: flex; gap: 3px; max-width: 520px; height: 96px; }
+.pianopick .wk { flex: 1; border-radius: 0 0 12px 12px; background: var(--key); color: #4a3d30; font-family: var(--soft); font-size: 18px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; transition: background .3s ease; }
+.pianopick .wk.on { background: var(--kc); color: #241a14; box-shadow: inset 0 -4px 0 rgba(0,0,0,.15); }
+.pianopick .bk { position: absolute; top: 0; width: 11%; height: 58%; border-radius: 0 0 9px 9px; background: var(--keyb); color: var(--ink2); font-size: 12px; font-weight: 600; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; z-index: 1; box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+.pianopick .bk.on { background: var(--kc); color: #241a14; }
+.typerow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.moretypes { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: rgba(239,227,207,.03); border-radius: 16px; }
+.moretypes .glabel { width: 64px; }
+.chordcard { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(16px, 3vw, 32px); align-items: start; background: rgba(239,227,207,.025); border-radius: 24px; padding: 16px; }
+.chordcard h2 { font-size: 36px; margin-bottom: 6px; }
+.chordcard h2 span { font-size: 16px; font-family: var(--sans); color: var(--ink3); margin-left: 6px; }
+.cc-right { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.hand { width: 100%; max-width: 230px; }
+.hfn { font: 700 13px var(--sans); }
+.hnote { font: italic 500 13px var(--soft); fill: var(--honey); }
+.hlabel { font: 600 11px var(--sans); fill: var(--ink3); }
+@media (max-width: 720px) and (orientation: portrait) { .chordcard { grid-template-columns: 1fr; } }
