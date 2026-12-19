@@ -58,6 +58,12 @@ export const SONGS = [
     lh: '@C C3q:5 [E3 G3 C4]q:3,2,1 G2q:5 [E3 G3 C4]q | @F F2q:5 [F3 A3 C4]q:3,2,1 C3q:5 [F3 A3 C4]q | @C C3q [E3 G3 C4]q G2q [E3 G3 C4]q | @G7 G2q:5 [F3 G3 B3]q:3,2,1 D3q:5 [F3 G3 B3]q | @C C3q [E3 G3 C4]q G2q [E3 G3 C4]q | @A7 A2q:5 [E3 G3 C#4]q:3,2,1 E2q:5 [E3 G3 C#4]q | @Dm7 D3q:5 [F3 A3 C4]q:3,2,1 @G7 G2q:5 [F3 G3 B3]q:3,2,1 | @C C3q [E3 G3 C4]q G2q [E3 G3 C4]q',
   },
   {
+    id: 'dock', title: '(Sittin’ On) The Dock of the Bay (the changes)', by: 'Otis Redding & Steve Cropper, 1968', cat: 'soul', level: 2, changesOnly: true,
+    key: { tonic: 'G', mode: 'major' }, time: [4, 4], tempo: 100,
+    blurb: 'Chord changes only (the melody is still under copyright). Verse climbs G, B, C, A; the chorus rocks between G and E; the bridge walks G, D, C. Watch the B and E jump across the circle: that’s the soulful surprise.',
+    changes: [['G'], ['B'], ['C'], ['A'], ['G'], ['B'], ['C'], ['A'], ['G'], ['E'], ['G'], ['E'], ['G'], ['A'], ['G'], ['E'], ['G', 'D'], ['C'], ['G'], ['G', 'D'], ['C'], ['G'], ['F'], ['D'], ['G']],
+  },
+  {
     id: 'entertainer', title: 'The Entertainer (opening)', by: 'Scott Joplin', cat: 'soul', level: 4,
     key: { tonic: 'C', mode: 'major' }, time: [2, 4], tempo: 66, pickup: 0.5,
     blurb: 'Ragtime: the right hand syncopates while the left hand strides. Lots of sixteenths, so read ahead.',
