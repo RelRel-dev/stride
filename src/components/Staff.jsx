@@ -163,10 +163,12 @@ export function StaffBody({ piece, g, cur, status, names }) {
 }
 
 // Full staff with fixed header and a track that slides left.
-export default function Staff({ piece, cur, status, names, ref, focus = 0.24 }) {
+export default function Staff({ piece, cur, status, names, ref, focus = 0.24, pannable = true }) {
   const box = useRef(null);
   const track = useRef(null);
   const [size, setSize] = useState({ w: 600, h: 300 });
+  const [pan, setPan] = useState(0);
+  const drag = useRef(null);
   const g = useMemo(() => geometry(piece.staves), [piece.staves]);
   const hw = headerWidth(piece.key);
   useEffect(() => {
@@ -176,18 +178,44 @@ export default function Staff({ piece, cur, status, names, ref, focus = 0.24 }) 
   }, []);
   const scale = Math.min(size.h / g.H, 2.6);
   const playX = (hw + 30) * scale + (size.w - (hw + 30) * scale) * focus;
-  const place = (x, animate) => {
+  const curX = piece.slices[Math.max(cur, 0)]?.x ?? 0;
+  const place = (x, animate, extra = 0) => {
     if (!track.current) return;
     track.current.style.transition = animate ? 'transform 520ms cubic-bezier(.3,.7,.3,1)' : 'none';
-    track.current.style.transform = `translate3d(${playX - x * scale}px,0,0)`;
+    track.current.style.transform = `translate3d(${playX - x * scale + extra}px,0,0)`;
   };
   useImperativeHandle(ref, () => ({ place }), [playX, scale]);
+  // whenever the music moves on, snap back to where you are
+  useEffect(() => { setPan(0); }, [cur]);
   useEffect(() => {
-    const s = piece.slices[Math.max(cur, 0)];
-    if (s && track.current && track.current.dataset.flow !== '1') place(s.x, true);
+    if (track.current && track.current.dataset.flow !== '1') place(curX, !drag.current?.moving, pan);
   });
+  const clamp = (v) => Math.max(-(piece.endX - curX) * scale - 40, Math.min(curX * scale + 20, v));
+  const flowing = () => track.current?.dataset.flow === '1';
+  const onDown = (e) => {
+    if (!pannable || flowing()) return;
+    drag.current = { x: e.clientX, start: pan, moving: false, id: e.pointerId };
+  };
+  const onMove = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.x;
+    if (!d.moving && Math.abs(dx) > 8) { d.moving = true; box.current.setPointerCapture?.(d.id); }
+    if (d.moving) setPan(clamp(d.start + dx));
+  };
+  const onUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.moving) { box.current.dataset.swallow = '1'; setTimeout(() => { if (box.current) box.current.dataset.swallow = ''; }, 50); }
+  };
+  const onClickCapture = (e) => { if (box.current?.dataset.swallow === '1') { e.stopPropagation(); e.preventDefault(); } };
+  const onWheel = (e) => {
+    if (!pannable || flowing()) return;
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+    if (d) setPan((p) => clamp(p - d));
+  };
   return (
-    <div className="staff" ref={box}>
+    <div className="staff" ref={box} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={onClickCapture} onWheel={onWheel} style={pannable ? { touchAction: 'pan-y', cursor: 'grab' } : undefined}>
       <div className="track" ref={track} style={{ transformOrigin: '0 0' }}>
         <div style={{ transform: `scale(${scale})`, transformOrigin: '0 0', width: (piece.width + 400) }}>
           <StaffBody piece={piece} g={g} cur={cur} status={status} names={names} />
@@ -196,6 +224,7 @@ export default function Staff({ piece, cur, status, names, ref, focus = 0.24 }) 
       <div className="hdrwrap" style={{ transform: `scale(${scale})`, transformOrigin: '0 0' }}>
         <StaffHeader g={g} keyObj={piece.key} time={piece.time} width={hw + 30} />
       </div>
+      {pan !== 0 && <button className="backbtn" onClick={(e) => { e.stopPropagation(); setPan(0); }}>{cur >= 0 ? 'Back to where I was' : 'Back to the start'}</button>}
     </div>
   );
 }

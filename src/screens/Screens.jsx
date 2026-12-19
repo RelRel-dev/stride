@@ -156,9 +156,23 @@ export function SongDetail({ nav, song }) {
   const ki = keyCircleIdx(song.key);
   const playSong = () => nav.go('play', { piece });
   const playWarm = () => nav.go('play', { piece: warm, next: { label: 'Start the song', go: () => nav.replace('play', { piece }) } });
+  const [hearing, setHearing] = useState(false);
+  const hearT = useRef(null);
+  useEffect(() => () => { clearTimeout(hearT.current); A.hush(); }, []);
+  const hear = () => {
+    if (hearing) { A.hush(); clearTimeout(hearT.current); setHearing(false); return; }
+    const secs = playPiece(piece);
+    setHearing(true);
+    hearT.current = setTimeout(() => setHearing(false), secs * 1000 + 800);
+  };
   const rel = song.key.mode === 'minor' ? `Relative major: ${pretty(relMajor(song.key.tonic))}` : `Relative minor: ${pretty(relMinor(song.key.tonic))} minor`;
   return (
     <Page title={song.title} nav={nav} className="detail">
+      <div className="songpreview"><Staff piece={piece} cur={-1} status={{}} focus={0.04} /></div>
+      <div className="row tight previewrow">
+        <button className={hearing ? 'ghost' : 'primary'} onClick={hear}>{hearing ? 'Stop' : 'Hear the song'}</button>
+        <span className="fine">Swipe the music to read through the whole song.</span>
+      </div>
       <div className="split">
         <div className="col">
           <p className="lede">{song.blurb}</p>

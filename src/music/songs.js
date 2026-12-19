@@ -6,6 +6,7 @@ export const CATEGORIES = [
   { id: 'gospel', name: 'Gospel & spirituals', note: 'Hymns and spirituals, both hands' },
   { id: 'soul', name: 'Soul & swing', note: 'Stride left hand and ragtime' },
   { id: 'classical', name: 'Classical', note: 'Soft, slow and lovely' },
+  { id: 'folk', name: 'Folk & blues', note: 'Old tunes everybody knows' },
   { id: 'holiday', name: 'Holiday', note: 'It is December, after all' },
 ];
 
@@ -115,6 +116,56 @@ export const SONGS = [
     key: { tonic: 'F', mode: 'major' }, time: [4, 4], tempo: 96,
     blurb: 'Dominant 7ths falling around the circle, two bars each: D7, G7, C7, home to F. The purest circle-of-fifths song there is.',
     changes: [['D7'], ['D7'], ['G7'], ['G7'], ['C7'], ['C7'], ['F'], ['F']],
+  },
+  {
+    id: 'frere', title: 'Frère Jacques', by: 'Traditional French', cat: 'first', level: 1,
+    key: { tonic: 'C', mode: 'major' }, time: [4, 4], tempo: 100,
+    blurb: 'Each line repeats, so you read it once and play it twice. The last line dips below middle C to G.',
+    rh: 'C4q:1 D4q:2 E4q:3 C4q:1 | C4q D4q E4q C4q | E4q:3 F4q:4 G4h:5 | E4q F4q G4h | G4e:4 A4e:5 G4e:4 F4e:3 E4q:2 C4q:1 | G4e A4e G4e F4e E4q C4q | C4q:2 G3q:1 C4h:2 | C4q G3q C4h',
+  },
+  {
+    id: 'london', title: 'London Bridge', by: 'Traditional', cat: 'first', level: 1,
+    key: { tonic: 'C', mode: 'major' }, time: [4, 4], tempo: 100,
+    blurb: 'Steps down and back up, over and over. Great for reading by shape instead of naming every note.',
+    rh: 'G4q.:4 A4e:5 G4q:4 F4q:3 | E4q:2 F4q:3 G4h:4 | D4q:1 E4q:2 F4h:3 | E4q:2 F4q:3 G4h:4 | G4q.:4 A4e:5 G4q:4 F4q:3 | E4q:2 F4q:3 G4h:4 | D4h:1 G4h:4 | E4q:2 C4h.:1',
+  },
+  {
+    id: 'row', title: 'Row, Row, Row Your Boat', by: 'Traditional', cat: 'first', level: 2,
+    key: { tonic: 'C', mode: 'major' }, time: [6, 8], tempo: 66,
+    blurb: 'Your first 6/8: two swaying beats a bar, each split in three. The merrily line jumps up to high C.',
+    rh: 'C4q.:1 C4q. | C4q:1 D4e:2 E4q.:3 | E4q:3 D4e:2 E4q:3 F4e:4 | G4h.:5 | C5e:5 C5e C5e G4e:2 G4e G4e | E4e:3 E4e E4e C4e:1 C4e C4e | G4q:5 F4e:4 E4q:3 D4e:2 | C4h.:1',
+  },
+  {
+    id: 'yankee', title: 'Yankee Doodle', by: 'Traditional', cat: 'first', level: 2,
+    key: { tonic: 'C', mode: 'major' }, time: [4, 4], tempo: 112,
+    blurb: 'Quick and bouncy, with a few notes below middle C (B, A and G on ledger lines).',
+    rh: 'C4q:2 C4q D4q:3 E4q:4 | C4q:2 E4q:4 D4q:3 G3q:1 | C4q:2 C4q D4q:3 E4q:4 | C4h:2 B3h:1 | C4q:2 C4q D4q:3 E4q:4 | F4q:5 E4q:4 D4q:3 C4q:2 | B3q:1 G3q A3q B3q | C4h:2 C4h',
+  },
+  {
+    id: 'birthday', title: 'Happy Birthday', by: 'Patty & Mildred Hill', cat: 'first', level: 2,
+    key: { tonic: 'C', mode: 'major' }, time: [3, 4], tempo: 90, pickup: 1,
+    blurb: 'Waltz time with a pickup, and one big leap up to high G on the word dear. Worth knowing for real life.',
+    rh: 'G4e:1 G4e | A4q:2 G4q:1 C5q:4 | B4h:3 G4e:1 G4e | A4q:2 G4q:1 D5q:5 | C5h:4 G4e:1 G4e | G5q:5 E5q:3 C5q:1 | B4q:2 A4q:1 F5e:4 F5e | E5q:3 C5q:1 D5q:2 | C5h.:1',
+    lh: 'rq | @C [C3 E3 G3]h.:5,3,1 | @G7 [B2 D3 F3]h.:5,3,1 | [B2 D3 F3]h. | @C [C3 E3 G3]h. | @F [C3 F3 A3]h.:5,2,1 | @C [C3 E3 G3]h. | @G7 [B2 D3 F3]h. | @C [C3 E3 G3]h.',
+  },
+  {
+    id: 'rising', title: 'House of the Rising Sun (the changes)', by: 'Traditional American', cat: 'folk', level: 2, changesOnly: true,
+    key: { tonic: 'A', mode: 'minor' }, time: [6, 8], tempo: 60,
+    blurb: 'The old folk-blues changes in a slow 6/8: Am, C, D, F, round and round. Lovely to roll as arpeggios.',
+    changes: [['Am'], ['C'], ['D'], ['F'], ['Am'], ['C'], ['E'], ['E'], ['Am'], ['C'], ['D'], ['F'], ['Am'], ['E'], ['Am'], ['E']],
+  },
+  {
+    id: 'canon', title: 'Canon in D (the changes)', by: 'Johann Pachelbel', cat: 'classical', level: 2, changesOnly: true,
+    key: { tonic: 'D', mode: 'major' }, time: [4, 4], tempo: 60,
+    blurb: 'Eight chords on a loop, the most borrowed progression in pop. Watch the bass walk down by step.',
+    changes: [['D', 'A'], ['Bm', 'F#m'], ['G', 'D'], ['G', 'A'], ['D', 'A'], ['Bm', 'F#m'], ['G', 'D'], ['G', 'A'], ['D']],
+  },
+  {
+    id: 'silent', title: 'Silent Night', by: 'Franz Gruber', cat: 'holiday', level: 3,
+    key: { tonic: 'C', mode: 'major' }, time: [3, 4], tempo: 72,
+    blurb: 'Gentle waltz with only three chords in the left hand: C, F and G. The ending climbs up to high F.',
+    rh: 'G4q.:3 A4e:4 G4q:3 | E4h.:1 | G4q.:3 A4e:4 G4q:3 | E4h.:1 | D5h:5 D5q | B4h.:3 | C5h:4 C5q | G4h.:1 | A4h:2 A4q | C5q.:4 B4e:3 A4q:2 | G4q.:1 A4e:2 G4q:1 | E4h.:1 | A4h:2 A4q | C5q.:4 B4e:3 A4q:2 | G4q.:1 A4e:2 G4q:1 | E4h.:1 | D5h:2 D5q | F5q.:4 D5e:2 B4q:1 | C5h.:2 | E5h.:4 | C5q:2 G4q:1 E4q:1 | G4q.:3 F4e:2 D4q:1 | C4h.:1',
+    lh: '@C [C3 E3 G3]h.:5,3,1 | [C3 E3 G3]h. | [C3 E3 G3]h. | [C3 E3 G3]h. | @G [B2 D3 G3]h.:5,3,1 | [B2 D3 G3]h. | @C [C3 E3 G3]h. | [C3 E3 G3]h. | @F [C3 F3 A3]h.:5,2,1 | [C3 F3 A3]h. | @C [C3 E3 G3]h. | [C3 E3 G3]h. | @F [C3 F3 A3]h. | [C3 F3 A3]h. | @C [C3 E3 G3]h. | [C3 E3 G3]h. | @G [B2 D3 G3]h. | @G7 [B2 D3 F3]h.:5,3,1 | @C [C3 E3 G3]h. | [C3 E3 G3]h. | [C3 E3 G3]h. | @G7 [B2 D3 F3]h. | @C [C3 E3 G3]h.',
   },
   {
     id: 'jingle', title: 'Jingle Bells', by: 'J. Pierpont', cat: 'holiday', level: 2,

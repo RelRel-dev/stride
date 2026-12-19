@@ -4,6 +4,7 @@ import Circle from './Circle.jsx';
 import { targetFor, xAt } from '../music/piece.js';
 import { pc, midiLabel, noteLabel, keyLabel, pretty, chordCirclePos, keyCircleIdx, PC_NAMES } from '../music/theory.js';
 import * as A from '../audio/engine.js';
+import { Striker } from '../audio/striker.js';
 import { getSettings, setSettings, recordBest, getBest, getOff, setOff } from '../store.js';
 
 const EARLY = 260, LATE = 330; // ms timing window in flow mode
@@ -25,11 +26,12 @@ export default function Player({ piece, onExit, next }) {
   const [seen, setSeen] = useState([]);
   const [hint, setHint] = useState(false);
   const [count, setCount] = useState(0);
+  const [browse, setBrowse] = useState(false);
   const [off, setOffState] = useState(() => getOff(piece.id));
   const staffRef = useRef(null);
   const heardRef = useRef(null);
   const meterRef = useRef(null);
-  const R = useRef({ phase: 'ready' }).current;
+  const R = useRef({ phase: 'ready', striker: new Striker() }).current;
 
   const targets = useMemo(() => piece.slices.map((s, i) => (off.has(i) ? null : targetFor(s, listen))), [piece, listen, off]);
   const order = useMemo(() => targets.map((t, i) => (t ? i : -1)).filter((i) => i >= 0), [targets]);
@@ -42,9 +44,10 @@ export default function Player({ piece, onExit, next }) {
   useEffect(() => A.onFrame((f) => {
     if (meterRef.current) meterRef.current.style.transform = `scaleX(${f.level.toFixed(3)})`;
     const tg = R.phase === 'play' && R.mode === 'wait' ? R.targets[R.cur] : null;
-    if (heardRef.current && f.midi != null && !f.muted) {
-      heardRef.current.textContent = midiLabel(f.midi);
-      const good = tg ? tg.pcs.includes(pc(f.midi)) : null;
+    const shown = f.picks?.length ? f.picks[0] : f.midi;
+    if (heardRef.current && shown != null && !f.muted) {
+      heardRef.current.textContent = midiLabel(shown);
+      const good = tg ? tg.pcs.includes(pc(shown)) : null;
       heardRef.current.dataset.state = good === null ? '' : good ? 'ok' : 'bad';
     }
     if (R.phase !== 'play' || R.demo) return;
@@ -59,37 +62,23 @@ export default function Player({ piece, onExit, next }) {
   function waitFrame(f) {
     const i = R.cur, tg = R.targets[i];
     if (!tg) return;
-    const fresh = f.onset > R.advAt + 40;
-    if (!tg.chord) {
-      if (f.midi == null) return;
-      const hit = pc(f.midi) === tg.pcs[0] && octOk(f, tg);
-      if (hit && (fresh || !R.prevPcs.has(tg.pcs[0]))) return advance();
-      if (!hit && fresh && f.onset !== R.lastWrong && !R.prevPcs.has(pc(f.midi)) && performance.now() - R.advAt > 120) {
-        R.lastWrong = f.onset;
-        R.wrongs++;
-        R.missed[tg.pcs[0]] = (R.missed[tg.pcs[0]] || 0) + 1;
-      }
-      return;
+    if (R.striker.update(f)) {
+      if (tg.chord) setSeen([...R.striker.struck]);
+      if (R.striker.done) return advance();
     }
-    // chords: collect pitch classes heard since this chord came up (rolled or together)
-    const since = performance.now() - R.advAt;
-    let changed = false;
-    if (f.midi != null && fresh && !R.heard.has(pc(f.midi))) { R.heard.add(pc(f.midi)); changed = true; }
-    if (f.chord && since > 220) {
-      for (const p of f.chord) {
-        R.chroma[p] = (R.chroma[p] || 0) + 1;
-        if (R.chroma[p] >= 2 && !R.heard.has(p)) { R.heard.add(p); changed = true; }
-      }
+    // count a wrong note: a fresh, clear note that isn't wanted (and isn't the last one still ringing)
+    const wrong = f.tonal && f.picks[0] != null ? pc(f.picks[0]) : null;
+    if (wrong != null && !tg.pcs.includes(wrong) && !R.prevPcs.has(wrong) && f.onset > R.advAt + 120 && f.onset !== R.lastWrong && f.t - f.onset < 200) {
+      R.lastWrong = f.onset;
+      R.wrongs++;
+      R.missed[tg.pcs[0]] = (R.missed[tg.pcs[0]] || 0) + 1;
     }
-    if (changed) setSeen([...R.heard]);
-    if (tg.pcs.every((p) => R.heard.has(p))) advance();
   }
 
   function goTo(i) {
     R.cur = i;
     R.advAt = performance.now();
-    R.heard = new Set();
-    R.chroma = {};
+    R.striker.reset(R.targets[i]?.midis || [], { strict: getSettings().strictOctave, prevPcs: R.prevPcs || new Set() });
     setSeen([]);
     setHint(false);
     setCur(i);
@@ -212,19 +201,15 @@ export default function Player({ piece, onExit, next }) {
       const tMs = F.perf0 + piece.slices[i].t * F.spb * 1000 + lat;
       if (tMs - EARLY > f.t) break;
       if (F.hit[i] !== undefined) continue;
-      const tg = R.targets[i];
-      if (!tg.chord) {
-        if (f.midi != null && pc(f.midi) === tg.pcs[0] && octOk(f, tg) && f.onset >= tMs - EARLY && f.onset > F.lastOnset) {
-          F.hit[i] = f.onset - tMs;
-          F.lastOnset = f.onset;
-          setStatus((s) => ({ ...s, [i]: 'ok' }));
-          break;
-        }
-      } else {
-        const set = (F.open[i] ||= new Set());
-        if (f.midi != null && f.onset >= tMs - EARLY) set.add(pc(f.midi));
-        if (f.chord && f.t >= tMs - EARLY) f.chord.forEach((p) => set.add(p));
-        if (tg.pcs.every((p) => set.has(p))) { F.hit[i] = 0; setStatus((s) => ({ ...s, [i]: 'ok' })); }
+      const st = (F.open[i] ||= Object.assign(new Striker(), {}));
+      if (!st.armed) { st.reset(R.targets[i].midis, { strict: getSettings().strictOctave, at: Math.max(tMs - EARLY, F.after || 0) }); st.armed = true; }
+      if (st.update(f) && st.done) {
+        F.hit[i] = Math.max(-EARLY, Math.min(LATE, f.t - tMs - 40));
+        setStatus((s) => ({ ...s, [i]: 'ok' }));
+        // one strike counts once: later notes start listening fresh from here
+        for (let j = k + 1; j < R.order.length; j++) { const o = F.open[R.order[j]]; if (o) o.armed = false; }
+        F.after = f.t + 1;
+        break;
       }
     }
   }
@@ -273,7 +258,7 @@ export default function Player({ piece, onExit, next }) {
 
   function listenDemo() {
     stopAll();
-    if (demo) { finish(); return; }
+    if (demo) { A.hush(); finish(); return; }
     setResult(null);
     setStatus({});
     startFlow(true);
@@ -314,7 +299,7 @@ export default function Player({ piece, onExit, next }) {
   return (
     <div className="player">
       <header className="pbar">
-        <button className="icon" onClick={() => { stopAll(); onExit(); }} aria-label="Back">←</button>
+        <button className="icon" onClick={() => { stopAll(); if (R.demo) A.hush(); onExit(); }} aria-label="Back">←</button>
         <div className="ptitle">
           <b>{piece.title}</b>
           <span>{keyLabel(piece.key)} · {piece.time[0]}/{piece.time[1]} · ♩ {Math.round(piece.tempo * (mode === 'flow' ? speed : 1))}{piece.sub ? ' · ' + piece.sub : ''}</span>
@@ -337,7 +322,7 @@ export default function Player({ piece, onExit, next }) {
       <main className="stage" onClick={micErr ? manualStep : undefined}>
         <Staff ref={staffRef} piece={piece} cur={cur} status={status} names={names} />
         {count > 0 && phase === 'play' && <div className="countin" aria-live="polite">{count}</div>}
-        {phase === 'ready' && !demo && (
+        {phase === 'ready' && !demo && !browse && (
           <div className="overlay">
             <div className="card start">
               <h2>{piece.title}</h2>
@@ -352,6 +337,7 @@ export default function Player({ piece, onExit, next }) {
               <div className="row">
                 <button className="primary" onClick={() => begin(mode)}>{mode === 'wait' ? 'Start' : 'Count me in'}</button>
                 <button className="ghost" onClick={listenDemo}>Listen first</button>
+                <button className="ghost" onClick={() => setBrowse(true)}>Look through it</button>
               </div>
               {off.size > 0 && <small>{off.size} note{off.size > 1 ? 's' : ''} switched off · <button className="linkish" onClick={() => { setOffState(new Set()); setOff(piece.id, new Set()); }}>turn back on</button></small>}
               {(best.wait || best.flow) && <small>Best: {best.wait ? `wait ${best.wait}%` : ''}{best.wait && best.flow ? ' · ' : ''}{best.flow ? `flow ${best.flow}%` : ''}</small>}
@@ -397,6 +383,13 @@ export default function Player({ piece, onExit, next }) {
             )
           )}
           {!micErr && phase === 'play' && mode === 'flow' && !demo && <p className="look">Keep going, don’t stop for misses</p>}
+          {phase === 'ready' && browse && !demo && (
+            <div className="row tight">
+              <span className="look">Swipe the music to look ahead</span>
+              <button className="primary sm" onClick={() => { setBrowse(false); begin(mode); }}>{mode === 'wait' ? 'Start' : 'Count me in'}</button>
+              <button className="ghost sm" onClick={listenDemo}>Listen</button>
+            </div>
+          )}
           {demo && <p className="look">Listening… <button className="chip" onClick={listenDemo}>Stop</button></p>}
           {phase === 'play' && mode === 'wait' && !demo && (
             <div className="row tight">

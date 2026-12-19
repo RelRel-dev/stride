@@ -2,6 +2,7 @@
 
 let ctx = null;
 let master = null;
+let chainIn = null;
 
 export function getCtx() {
   if (!ctx) {
@@ -23,6 +24,7 @@ export function getCtx() {
     master = ctx.createGain();
     master.gain.value = 0.8;
     master.connect(lp).connect(trem).connect(ctx.destination);
+    chainIn = lp;
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
@@ -67,6 +69,18 @@ export function playNote(midi, when = 0, dur = 1, vel = 0.55) {
   const stop = t + dur + 0.6;
   for (const o of [car, mod, tine]) { o.start(t); o.stop(stop); }
   muteFor(t, dur + 0.5);
+}
+
+// Stop everything that is playing (fades out in a few ms).
+export function hush() {
+  if (!ctx || !master) return;
+  const old = master;
+  old.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+  setTimeout(() => old.disconnect(), 300);
+  master = ctx.createGain();
+  master.gain.value = 0.8;
+  master.connect(chainIn);
+  muteUntilPerf = performance.now() + 150;
 }
 
 export function playChord(midis, when = 0, dur = 1.4, strum = 0.012) {
@@ -115,13 +129,15 @@ export async function startMic() {
   src = c.createMediaStreamSource(stream);
   timeAn = c.createAnalyser();
   timeAn.fftSize = 2048;
+  timeAn.smoothingTimeConstant = 0;
   freqAn = c.createAnalyser();
-  freqAn.fftSize = 16384;
+  freqAn.fftSize = 8192;
   freqAn.smoothingTimeConstant = 0;
   src.connect(timeAn);
   src.connect(freqAn);
   const buf = new Float32Array(timeAn.fftSize);
   const spec = new Float32Array(freqAn.frequencyBinCount);
+  state.mag = new Float32Array(freqAn.frequencyBinCount);
   timer = setInterval(() => tick(buf, spec), 30);
   return true;
 }
@@ -130,6 +146,8 @@ export function stopMic() {
   timer = null;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
+  state.frames = 0;
+  state.salFloor = 0;
 }
 
 export function yin(buf, sr) {
@@ -165,44 +183,61 @@ export function yin(buf, sr) {
   return { f, clarity: 1 - b };
 }
 
-// Iterative harmonic-salience note picker for chords → set of pitch classes.
-export function chordPcs(spec, sr, n) {
+// Harmonic salience: how strongly each piano key (MIDI 28..100) is sounding, from a magnitude spectrum.
+const SAL_W = [1, 0.7, 0.5, 0.35, 0.28, 0.2];
+function makeSalience(mag, sr, n) {
   const binHz = sr / n;
-  const mag = new Float32Array(spec.length);
-  let peak = 0;
-  for (let i = 0; i < spec.length; i++) { mag[i] = 10 ** (spec[i] / 20); if (mag[i] > peak) peak = mag[i]; }
-  if (peak <= 0) return [];
-  const bin = (f) => f / binHz;
   const peakAt = (f) => {
-    const b = bin(f), w = Math.max(1, b * 0.028);
+    const b = f / binHz, w = Math.max(1, b * 0.025);
     let m = 0;
-    for (let i = Math.floor(b - w); i <= Math.ceil(b + w); i++) if (mag[i] > m) m = mag[i];
+    for (let i = Math.max(0, Math.floor(b - w)); i <= Math.ceil(b + w) && i < mag.length; i++) if (mag[i] > m) m = mag[i];
     return m;
   };
-  const sal = (m) => {
+  return (m) => {
     const f = 440 * 2 ** ((m - 69) / 12);
     let s = 0;
-    for (let h = 1; h <= 5; h++) { if (f * h > sr / 2) break; s += peakAt(f * h) * [1, 0.6, 0.4, 0.3, 0.25][h - 1]; }
+    for (let h = 1; h <= 6; h++) { if (f * h > sr / 2 - 50) break; s += peakAt(f * h) * SAL_W[h - 1]; }
     return s;
   };
-  const out = [];
-  let first = 0, low = 999;
-  for (let iter = 0; iter < 5; iter++) {
+}
+
+// Analyse one spectrum: salience of every key, strongest per pitch class, and the notes actually sounding
+// (picked one at a time, removing each pick's overtones so they aren't mistaken for notes).
+export function analyse(specDb, sr, n, mag) {
+  mag = mag || new Float32Array(specDb.length);
+  for (let i = 0; i < specDb.length; i++) mag[i] = 10 ** (specDb[i] / 20);
+  const salOf = makeSalience(mag, sr, n);
+  const sal = new Float32Array(101);
+  const pcSal = new Float32Array(12);
+  let peak = 0;
+  for (let m = 28; m <= 100; m++) { const v = salOf(m); sal[m] = v; if (v > pcSal[m % 12]) pcSal[m % 12] = v; if (v > peak) peak = v; }
+  // iterative picks on a copy
+  const work = mag.slice();
+  const salW = makeSalience(work, sr, n);
+  const binHz = sr / n;
+  const picks = [];
+  let first = 0;
+  for (let iter = 0; iter < 6; iter++) {
     let best = -1, bs = 0;
-    for (let m = 36; m <= 96; m++) { const s = sal(m); if (s > bs) { bs = s; best = m; } }
+    for (let m = 28; m <= 100; m++) { const v = salW(m); if (v > bs) { bs = v; best = m; } }
     if (best < 0) break;
     if (!first) first = bs;
-    if (bs < first * 0.28) break;
-    out.push(best % 12);
-    if (best < low) low = best;
-    // remove its harmonics
+    if (bs < first * 0.2) break;
+    picks.push(best);
     const f = 440 * 2 ** ((best - 69) / 12);
-    for (let h = 1; h <= 8; h++) {
-      const b = bin(f * h), w = Math.max(1.5, b * 0.03);
-      for (let i = Math.floor(b - w); i <= Math.ceil(b + w); i++) if (i >= 0 && i < mag.length) mag[i] *= h === 1 ? 0.1 : h % 2 ? 0.6 : 0.35;
+    for (let h = 1; h <= 10; h++) {
+      const b = (f * h) / binHz, w = Math.max(1.5, b * 0.03);
+      for (let i = Math.max(0, Math.floor(b - w)); i <= Math.ceil(b + w) && i < work.length; i++) work[i] *= h === 1 ? 0.08 : h % 2 ? 0.55 : 0.3;
     }
   }
-  out.low = low < 999 ? low : null;
+  return { sal, pcSal, peak, picks };
+}
+
+// Kept for older callers: pitch classes of the notes sounding.
+export function chordPcs(specDb, sr, n) {
+  const a = analyse(specDb, sr, n);
+  const out = a.picks.map((m) => m % 12);
+  out.low = a.picks.length ? Math.min(...a.picks) : null;
   return out;
 }
 
@@ -215,22 +250,33 @@ function tick(buf, spec) {
   const now = performance.now();
   const muted = now < muteUntilPerf;
 
-  // noise floor: slow-moving minimum
-  state.floor = Math.min(Math.max(state.floor * 1.002, 0.0015), Math.max(rms, 0.0015));
-  const gate = Math.max(0.006, state.floor * 3) / micSettings.sensitivity;
+  // room noise: a slow-moving minimum of loudness
+  state.floor = Math.min(Math.max(state.floor * 1.003, 0.0004), Math.max(rms, 0.0004));
+  const sens = micSettings.sensitivity;
+  // anything clearly above the room counts as sound; sensitivity lowers the bar further
+  const gate = Math.max(0.0012, state.floor * 2.2) / sens;
 
-  // onset: sharp rise in loudness
+  // onset: a sharp rise in loudness (backup for the per-note check below)
   state.rmsHist.push(rms);
   if (state.rmsHist.length > 8) state.rmsHist.shift();
-  // catches a fresh strike, including the same key played again while the last one is still ringing
   const recentMin = Math.min(...state.rmsHist.slice(0, -1));
   const prev = state.rmsHist[state.rmsHist.length - 2] ?? 0;
-  if (!muted && rms > gate && rms > recentMin * 1.4 && rms > prev * 1.15 && rms - recentMin > gate * 0.3 && now - state.onset > 90) state.onset = now;
+  if (!muted && rms > gate && rms > recentMin * 1.4 && rms > prev * 1.15 && now - state.onset > 90) state.onset = now;
+
+  // spectrum: every key's strength, plus the notes sounding
+  freqAn.getFloatFrequencyData(spec);
+  const an = analyse(spec, c.sampleRate, freqAn.fftSize, state.mag);
+  // spectral noise floor: how strong the strongest "note" is when nothing is being played
+  const pk = an.peak;
+  state.frames = (state.frames || 0) + 1;
+  if (state.frames < 12) state.salFloor = Math.max(state.salFloor || 0, pk); // first ~0.35 s: learn the room
+  else if (rms <= gate || pk < state.salFloor) state.salFloor = state.salFloor * 0.96 + pk * 0.04;
+  const tonal = !muted && state.frames >= 12 && rms > gate * 0.8 && pk > state.salFloor * (3.5 / sens);
 
   let midi = null, cents = 0, clarity = 0;
   if (!muted && rms > gate) {
     const r = yin(buf, c.sampleRate);
-    if (r && r.clarity > 0.75 && r.f > 26 && r.f < 2200) {
+    if (r && r.clarity > 0.7 && r.f > 26 && r.f < 2200) {
       const exact = 69 + 12 * Math.log2(r.f / 440);
       midi = Math.round(exact);
       cents = Math.round((exact - midi) * 100);
@@ -242,20 +288,19 @@ function tick(buf, spec) {
   state.lastMidi = midi;
   const stable = state.stableCount >= 2;
   if (stable && midi !== state.stableMidi) {
-    // a new pitch counts as a fresh attack even when loudness didn't jump (legato)
     if (state.stableMidi !== null && Math.abs(midi - state.stableMidi) % 12 !== 0) state.onset = Math.max(state.onset, now - 60);
     state.stableMidi = midi;
   }
   if (!stable && midi === null && rms < gate) state.stableMidi = null;
 
-  let chord = null;
-  if (wantChroma && !muted && rms > gate) {
-    freqAn.getFloatFrequencyData(spec);
-    chord = chordPcs(spec, c.sampleRate, freqAn.fftSize);
-  }
-
-  const level = Math.min(1, Math.sqrt(rms / 0.15));
-  const frame = { t: now, rms, level, gate, midi: stable ? midi : null, raw: midi, cents, clarity, onset: state.onset, chord, chordLow: chord?.low ?? null, muted };
+  const picks = tonal ? an.picks : [];
+  const chord = wantChroma && tonal ? Object.assign(picks.map((m) => m % 12), { low: picks.length ? Math.min(...picks) : null }) : null;
+  const level = Math.min(1, Math.sqrt(rms / 0.12));
+  const frame = {
+    t: now, rms, level, gate, midi: stable ? midi : null, raw: midi, cents, clarity, onset: state.onset, muted,
+    chord, chordLow: chord?.low ?? null,
+    tonal: !!tonal, picks, sal: an.sal, pcSal: an.pcSal, peak: pk,
+  };
   for (const fn of listeners) fn(frame);
 }
 

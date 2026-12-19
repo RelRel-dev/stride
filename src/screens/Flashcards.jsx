@@ -5,6 +5,7 @@ import { buildPiece } from '../music/piece.js';
 import { notePool, tok } from '../music/builders.js';
 import { LETTERS, pc, noteLabel, midiLabel } from '../music/theory.js';
 import * as A from '../audio/engine.js';
+import { Striker } from '../audio/striker.js';
 import { flashStats, recordFlash, getSettings } from '../store.js';
 
 const weight = (s) => Math.min(6, Math.max(0.25, 1 + 2 * (s?.m || 0) - 0.45 * (s?.h || 0)));
@@ -66,18 +67,25 @@ export default function Flashcards({ nav }) {
   }
 
   useEffect(() => A.onFrame((f) => {
-    if (input !== 'mic' || f.midi == null || R.busy) return;
-    if (f.onset < R.shownAt + 120 || f.onset === R.lastOnset) return;
-    R.lastOnset = f.onset;
-    const n = R.card.note;
-    const ok = pc(f.midi) === pc(n.midi) && (!getSettings().strictOctave || f.midi === n.midi);
-    R.heard = midiLabel(f.midi);
-    answer(ok);
+    if (input !== 'mic' || R.busy || !R.card) return;
+    if (!R.st || R.stFor !== R.card.id + R.shownAt) {
+      R.st = new Striker();
+      R.st.reset([R.card.note.midi], { strict: getSettings().strictOctave, at: R.shownAt + 120 });
+      R.stFor = R.card.id + R.shownAt;
+    }
+    if (R.st.update(f) && R.st.done) return answer(true);
+    // a clear, freshly struck different note counts as a miss (once per strike)
+    const top = f.tonal && f.picks[0] != null ? f.picks[0] : null;
+    if (top != null && pc(top) !== pc(R.card.note.midi) && f.onset > R.shownAt + 150 && f.onset !== R.lastOnset && f.t - f.onset < 200) {
+      R.lastOnset = f.onset;
+      answer(false);
+    }
   }), [input]);
 
+  // Both staves are always shown, like real piano music: the note sits on whichever staff it belongs to.
   const piece = useMemo(() => {
     const t = tok(card.note) + 'w';
-    return buildPiece({ id: 'fc', key: { tonic: 'C', mode: 'major' }, time: [4, 4], staves: card.staff === 't' ? 'treble' : 'bass', [card.staff === 't' ? 'rh' : 'lh']: t });
+    return buildPiece({ id: 'fc', key: { tonic: 'C', mode: 'major' }, time: [4, 4], staves: 'grand', hideRests: true, rh: card.staff === 't' ? t : 'rw', lh: card.staff === 't' ? 'rw' : t });
   }, [card]);
 
   const stats = flashStats();
@@ -97,7 +105,7 @@ export default function Flashcards({ nav }) {
       </div>
       <div className="fc">
         <div className={'fc-card ' + (fb || '')}>
-          <Staff key={card.id} piece={piece} cur={0} status={{}} focus={0.35} />
+          <Staff key={card.id} piece={piece} cur={0} status={{}} focus={0.35} pannable={false} />
           {reveal && <div className="reveal">{noteLabel(card.note)}</div>}
         </div>
         <div className="fc-side">
