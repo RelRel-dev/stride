@@ -5,6 +5,7 @@ import Flashcards from './screens/Flashcards.jsx';
 import Learn from './screens/Learn.jsx';
 import Chords from './screens/Chords.jsx';
 import NameChord from './screens/NameChord.jsx';
+import Sheet from './screens/Sheet.jsx';
 
 export default function App() {
   const [stack, setStack] = useState([{ name: 'home' }]);
@@ -23,6 +24,7 @@ export default function App() {
     case 'song': view = <SongDetail nav={nav} song={top.song} />; break;
     case 'chords': view = <Chords nav={nav} init={top.init} />; break;
     case 'namechord': view = <NameChord nav={nav} />; break;
+    case 'sheet': view = <Sheet nav={nav} piece={top.piece} title={top.title} />; break;
     case 'arps': view = <Arpeggios nav={nav} />; break;
     case 'learn': view = <Learn nav={nav} />; break;
     case 'flash': view = <Flashcards nav={nav} />; break;

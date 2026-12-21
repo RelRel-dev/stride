@@ -171,6 +171,7 @@ export function SongDetail({ nav, song }) {
       <div className="songpreview"><Staff piece={piece} cur={-1} status={{}} focus={0.04} /></div>
       <div className="row tight previewrow">
         <button className={hearing ? 'ghost' : 'primary'} onClick={hear}>{hearing ? 'Stop' : 'Hear the song'}</button>
+        <button className="ghost" onClick={() => nav.go('sheet', { piece, title: song.title })}>Sheet music</button>
         <span className="fine">Swipe the music to read through the whole song.</span>
       </div>
       <div className="split">

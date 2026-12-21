@@ -331,3 +331,14 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--honey); }
 .previewrow { margin: 0 0 12px; }
 .previewrow .fine { margin: 0; }
 .staff, .staff * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* sheet music view */
+.sheet .ptitle { flex: 0 1 auto; }
+.sheetbox { flex: 1; min-height: 0; overflow: hidden; position: relative; margin: 0 var(--gr) 0 var(--gl); -webkit-user-select: none; user-select: none; }
+.pages { display: flex; height: 100%; transition: transform 380ms cubic-bezier(.3,.7,.3,1); }
+.sheetpage { flex: 0 0 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-evenly; }
+.system { position: relative; overflow: hidden; flex: none; }
+.sysbody { position: absolute; overflow: hidden; }
+.sysend { position: absolute; width: 1.3px; background: var(--line2); }
+.sheetfoot { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 4px var(--gr) calc(8px + env(safe-area-inset-bottom, 0px)) var(--gl); color: var(--ink2); font-size: 14px; }
+.sheetfoot button:disabled { opacity: .35; }

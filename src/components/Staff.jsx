@@ -129,7 +129,7 @@ export function StaffHeader({ g, keyObj, time, width, showTime = true }) {
 export const headerWidth = (keyObj, showTime = true) => 56 + Math.abs(keySig(keyObj)) * 10 + (showTime ? 18 : 0);
 
 // The scrolling body of notes.
-export function StaffBody({ piece, g, cur, status, names }) {
+export function StaffBody({ piece, g, cur, status, names, noFinal = false }) {
   const W = piece.width + 400;
   const bottom = g.staffs.includes('b') ? g.B0 + 40 : g.T0 + 40;
   const topY = g.staffs.includes('t') ? g.T0 : g.B0;
@@ -140,8 +140,8 @@ export function StaffBody({ piece, g, cur, status, names }) {
         return [0, 1, 2, 3, 4].map((l) => <line key={s + l} x1="-3000" x2={W} y1={top + l * SP} y2={top + l * SP} stroke="var(--line)" strokeWidth="1.1" />);
       })}
       {piece.barX.map((bx, i) => <line key={'b' + i} x1={bx} x2={bx} y1={topY} y2={bottom} stroke="var(--line2)" strokeWidth="1.3" />)}
-      <line x1={piece.endX} x2={piece.endX} y1={topY} y2={bottom} stroke="var(--line2)" strokeWidth="1.3" />
-      <line x1={piece.endX + 5} x2={piece.endX + 5} y1={topY} y2={bottom} stroke="var(--line2)" strokeWidth="3.5" />
+      {!noFinal && <line x1={piece.endX} x2={piece.endX} y1={topY} y2={bottom} stroke="var(--line2)" strokeWidth="1.3" />}
+      {!noFinal && <line x1={piece.endX + 5} x2={piece.endX + 5} y1={topY} y2={bottom} stroke="var(--line2)" strokeWidth="3.5" />}
       {cur >= 0 && piece.slices[cur] && (
         <rect x={piece.slices[cur].x - 19} y={topY - 30} width="38" height={bottom - topY + 60} rx="14" fill="var(--honey)" opacity="0.14" className="hi" />
       )}
