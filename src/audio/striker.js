@@ -20,14 +20,17 @@ export class Striker {
     this.at = at;
     this.hist = Object.fromEntries(this.pcs.map((p) => [p, []]));
     this.rising = {};
+    this.peakRms = {};
+    this.yin = {};
+    this.riseLo = {};
     this.struck = new Set();
   }
 
   level(f, p) {
-    if (!f.pcSal) return 0;
-    if (!this.strict) return f.pcSal[p];
+    if (!f.pcEx) return 0;
+    if (!this.strict) return f.pcEx[p];
     let v = 0;
-    for (const m of this.midis) if (pc(m) === p) v = Math.max(v, f.sal[m] || 0, (f.sal[m + 12] || 0) * 0.8);
+    for (const m of this.midis) if (pc(m) === p) v = Math.max(v, f.ex[m] || 0, (f.ex[m + 12] || 0) * 0.8);
     return v;
   }
 
@@ -37,6 +40,7 @@ export class Striker {
     let changed = false;
     const picks = f.picks || [];
     const pickPcs = picks.map(pc);
+    this.maxEx = f.pcEx ? Math.max(...f.pcEx) : 0;
     for (const p of this.pcs) {
       if (this.struck.has(p)) continue;
       const v = this.level(f, p);
@@ -48,16 +52,31 @@ export class Striker {
       // first frames only learn the starting level; longer for a note that was just played and may still be swelling
       if (h.length < (this.prev.has(p) ? 7 : 3)) continue;
       // a sharp rise in this note's own strength = a fresh strike of it
-      if (f.tonal && v > lo * 1.6 + f.peak * 0.02 && v > last * 1.12) this.rising[p] = f.t;
+      const back = h.length >= 6 ? h[h.length - 6] : lo; // ~150 ms ago (the spectrum window smears a strike over several frames)
+      if (f.tonal && v > lo * 1.5 && v > back * 1.35 && v > last * 1.02 && !this.rising[p]) { this.rising[p] = f.t; this.peakRms[p] = f.rms; this.riseLo[p] = lo; }
       // confirmed when the spectrum shows it as a real note (the main note for single notes)
-      const real = this.chord ? pickPcs.includes(p) : pickPcs[0] === p || (pickPcs.includes(p) && v >= f.peak * 0.7);
-      if (this.rising[p] && f.t - this.rising[p] < 260 && real && v >= f.peak * (this.chord ? 0.12 : 0.3)) { this.struck.add(p); changed = true; }
+      const real = this.chord ? pickPcs.includes(p) : pickPcs[0] === p || (pickPcs.includes(p) && v >= this.maxEx * 0.7);
+      if (this.rising[p] && f.t - this.rising[p] > 420) delete this.rising[p];
+      if (this.rising[p]) {
+        // a knock or bump dies away within ~0.1 s; a piano note is still sounding
+        const r = this.rising[p];
+        this.peakRms[p] = Math.max(this.peakRms[p] || 0, f.rms);
+        const held = f.t - r >= 110 && f.rms >= this.peakRms[p] * 0.3 && v >= (this.riseLo[p] || 0) * 1.5;
+        if (real && held && v >= this.maxEx * (this.chord ? 0.12 : 0.3)) { this.struck.add(p); changed = true; delete this.rising[p]; }
+      }
     }
-    // backup: the single-pitch tracker, for a new pitch or a fresh attack
+    // backup: the single-pitch tracker, for a new pitch or a fresh attack. It too must still be sounding
+    // ~0.1 s later, so a pitched knock on the piano case or the stand doesn't count.
+    for (const p of Object.keys(this.yin).map(Number)) {
+      const y = this.yin[p];
+      y.pk = Math.max(y.pk, f.rms);
+      if (f.t - y.t > 420 || f.rms < y.pk * 0.3) { delete this.yin[p]; continue; }
+      if (f.t - y.t >= 110 && f.midi != null && pc(f.midi) === p && !this.struck.has(p)) { this.struck.add(p); changed = true; delete this.yin[p]; }
+    }
     if (f.midi != null) {
       const p = pc(f.midi);
       const okOct = !this.strict || this.midis.some((m) => m === f.midi);
-      if (this.pcs.includes(p) && !this.struck.has(p) && okOct && (f.onset > this.at + 30 || !this.prev.has(p))) { this.struck.add(p); changed = true; }
+      if (this.pcs.includes(p) && !this.struck.has(p) && !this.yin[p] && okOct && !this.prev.has(p)) this.yin[p] = { t: f.t, pk: f.rms };
     }
     return changed;
   }

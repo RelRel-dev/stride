@@ -133,8 +133,14 @@ export async function startMic() {
   freqAn = c.createAnalyser();
   freqAn.fftSize = 8192;
   freqAn.smoothingTimeConstant = 0;
-  src.connect(timeAn);
-  src.connect(freqAn);
+  // cut deep rumble (table/stand thumps live mostly below the piano's lowest notes we read)
+  const hp = c.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 55;
+  hp.Q.value = 0.7;
+  src.connect(hp);
+  hp.connect(timeAn);
+  hp.connect(freqAn);
   const buf = new Float32Array(timeAn.fftSize);
   const spec = new Float32Array(freqAn.frequencyBinCount);
   state.mag = new Float32Array(freqAn.frequencyBinCount);
@@ -230,7 +236,37 @@ export function analyse(specDb, sr, n, mag) {
       for (let i = Math.max(0, Math.floor(b - w)); i <= Math.ceil(b + w) && i < work.length; i++) work[i] *= h === 1 ? 0.08 : h % 2 ? 0.55 : 0.3;
     }
   }
-  return { sal, pcSal, peak, picks };
+  // How "musical" a key is: each harmonic's peak against the average of the band around it
+  // (about a semitone either side). A struck string gives sharp peaks; a bump or knock gives a flat smear.
+  const harm = (m) => {
+    const f0 = 440 * 2 ** ((m - 69) / 12);
+    let ex = 0, pr = 0, wsum = 0;
+    for (let h = 1; h <= 6; h++) {
+      const f = f0 * h;
+      if (f > sr / 2 - 200) break;
+      const b = f / binHz, core = Math.max(1.2, b * 0.012), wide = Math.max(4, b * 0.06);
+      let pk = 0, sum = 0, cnt = 0;
+      for (let i = Math.max(0, Math.floor(b - wide)); i <= Math.ceil(b + wide) && i < mag.length; i++) {
+        if (Math.abs(i - b) <= core) { if (mag[i] > pk) pk = mag[i]; } else { sum += mag[i]; cnt++; }
+      }
+      const bg = cnt ? sum / cnt : 0;
+      const w = SAL_W[h - 1];
+      ex += w * Math.max(0, pk - 2.5 * bg);
+      pr += w * (pk / Math.max(bg, 1e-12));
+      wsum += w;
+    }
+    return { ex, pr: wsum ? pr / wsum : 0 };
+  };
+  const ex = new Float32Array(101);
+  const pcEx = new Float32Array(12);
+  for (let m = 28; m <= 100; m++) {
+    const v = harm(m).ex;
+    ex[m] = v;
+    if (v > pcEx[m % 12]) pcEx[m % 12] = v;
+  }
+  const tone = picks.length ? harm(picks[0]).pr : 0;
+  const clean = tone >= 4 ? picks.filter((m, i) => i === 0 || harm(m).pr >= 3) : [];
+  return { sal, pcSal, peak, picks: clean, tone, ex, pcEx };
 }
 
 // Kept for older callers: pitch classes of the notes sounding.
@@ -270,13 +306,13 @@ function tick(buf, spec) {
   const pk = an.peak;
   state.frames = (state.frames || 0) + 1;
   if (state.frames < 12) state.salFloor = Math.max(state.salFloor || 0, pk); // first ~0.35 s: learn the room
-  else if (rms <= gate || pk < state.salFloor) state.salFloor = state.salFloor * 0.96 + pk * 0.04;
-  const tonal = !muted && state.frames >= 12 && rms > gate * 0.8 && pk > state.salFloor * (3.5 / sens);
+  else if ((rms <= gate && an.tone < 3) || pk < state.salFloor) state.salFloor = state.salFloor * 0.96 + pk * 0.04; // learn the room only from moments with no note in them
+  const tonal = !muted && state.frames >= 12 && rms > gate * 0.8 && pk > state.salFloor * (3.5 / sens) && an.tone >= 4;
 
   let midi = null, cents = 0, clarity = 0;
   if (!muted && rms > gate) {
     const r = yin(buf, c.sampleRate);
-    if (r && r.clarity > 0.7 && r.f > 26 && r.f < 2200) {
+    if (r && r.clarity > 0.82 && r.f > 40 && r.f < 2200) {
       const exact = 69 + 12 * Math.log2(r.f / 440);
       midi = Math.round(exact);
       cents = Math.round((exact - midi) * 100);
@@ -286,7 +322,7 @@ function tick(buf, spec) {
   if (midi !== null && midi === state.lastMidi) state.stableCount++;
   else state.stableCount = midi === null ? 0 : 1;
   state.lastMidi = midi;
-  const stable = state.stableCount >= 2;
+  const stable = state.stableCount >= 3;
   if (stable && midi !== state.stableMidi) {
     if (state.stableMidi !== null && Math.abs(midi - state.stableMidi) % 12 !== 0) state.onset = Math.max(state.onset, now - 60);
     state.stableMidi = midi;
@@ -299,7 +335,7 @@ function tick(buf, spec) {
   const frame = {
     t: now, rms, level, gate, midi: stable ? midi : null, raw: midi, cents, clarity, onset: state.onset, muted,
     chord, chordLow: chord?.low ?? null,
-    tonal: !!tonal, picks, sal: an.sal, pcSal: an.pcSal, peak: pk,
+    tonal: !!tonal, tone: an.tone, picks, sal: an.sal, pcSal: an.pcSal, ex: an.ex, pcEx: an.pcEx, peak: pk,
   };
   for (const fn of listeners) fn(frame);
 }
