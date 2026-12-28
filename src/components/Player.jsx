@@ -5,12 +5,17 @@ import { targetFor, xAt } from '../music/piece.js';
 import { pc, midiLabel, noteLabel, keyLabel, pretty, chordCirclePos, keyCircleIdx, PC_NAMES } from '../music/theory.js';
 import * as A from '../audio/engine.js';
 import { Striker } from '../audio/striker.js';
+import { Take } from '../dev/take.js';
+import { setupStamp } from '../dev/setup.js';
+import { save, saving } from '../dev/saver.js';
+import { STATUS, useDev } from '../dev/DevCorner.jsx';
 import { getSettings, setSettings, recordBest, getBest, getOff, setOff } from '../store.js';
 
 const EARLY = 260, LATE = 330; // ms timing window in flow mode
 
-export default function Player({ piece, onExit, next }) {
+export default function Player({ piece, onExit, next, sync }) {
   const settings = useMemo(getSettings, []);
+  const dev = useDev();
   const hasRh = piece.slices.some((s) => s.rh && !s.rh.rest);
   const hasLh = piece.slices.some((s) => s.lh && !s.lh.rest);
   const [mode, setMode] = useState(piece.mode || 'wait');
@@ -38,7 +43,26 @@ export default function Player({ piece, onExit, next }) {
   const symAt = useMemo(() => { let s = null; return piece.slices.map((x) => (s = x.sym || s)); }, [piece]);
   R.targets = targets; R.order = order;
 
-  useEffect(() => () => stopAll(), []);
+  useEffect(() => {
+    const leave = () => endTake(false); // closing Stride mid-song still keeps the take
+    window.addEventListener('pagehide', leave);
+    return () => { window.removeEventListener('pagehide', leave); stopAll(); endTake(false); };
+  }, []);
+
+  /* ---------- dev saving: R.take exists only while a signed-in dev has saving on ---------- */
+  function noteInfo(i) {
+    const s = piece.slices[i];
+    return { i, bar: Math.floor((s.t - piece.pickup) / piece.barLen + 1e-6) + 1, want: R.targets[i].notes.map(noteLabel) };
+  }
+  function startTake(m) {
+    const { sensitivity, strictOctave, latency } = getSettings();
+    R.take = saving() ? new Take({ song: piece.id, title: piece.title, mode: m, method: 'expected note, pitch as backup', sync, room: setupStamp(), hand: listen, tempo: Math.round(piece.tempo * (m === 'flow' ? speed : 1)), settings: { sensitivity, strictOctave, latency }, mic: A.micInfo(), device: navigator.userAgent }) : null;
+  }
+  function endTake(finished, score) {
+    const take = R.take;
+    R.take = null;
+    if (take) save(take.finish({ finished, score, wrongs: R.wrongs }));
+  }
 
   /* ---------- live mic frames ---------- */
   useEffect(() => A.onFrame((f) => {
@@ -51,6 +75,7 @@ export default function Player({ piece, onExit, next }) {
       heardRef.current.dataset.state = good === null ? '' : good ? 'ok' : 'bad';
     }
     if (R.phase !== 'play' || R.demo) return;
+    R.take?.frame(f, R.cur, midiLabel);
     if (R.mode === 'wait') waitFrame(f); else flowFrame(f);
   }), []);
 
@@ -63,14 +88,15 @@ export default function Player({ piece, onExit, next }) {
     const i = R.cur, tg = R.targets[i];
     if (!tg) return;
     if (R.striker.update(f)) {
-      if (tg.chord) setSeen([...R.striker.struck]);
-      if (R.striker.done) return advance();
+      if (tg.chord) { setSeen([...R.striker.struck]); R.take?.got(tg.notes.filter((n) => R.striker.struck.has(pc(n.midi))).map(noteLabel)); }
+      if (R.striker.done) return advance('ok', { t: f.t, onset: f.onset, by: R.striker.by, level: f.rms });
     }
     // count a wrong note: a fresh, clear note that isn't wanted (and isn't the last one still ringing)
     const wrong = f.tonal && f.picks[0] != null ? pc(f.picks[0]) : null;
     if (wrong != null && !tg.pcs.includes(wrong) && !R.prevPcs.has(wrong) && f.onset > R.advAt + 120 && f.onset !== R.lastWrong && f.t - f.onset < 200) {
       R.lastWrong = f.onset;
       R.wrongs++;
+      R.take?.wrong(midiLabel(f.picks[0]), f.t);
       R.missed[tg.pcs[0]] = (R.missed[tg.pcs[0]] || 0) + 1;
     }
   }
@@ -83,9 +109,11 @@ export default function Player({ piece, onExit, next }) {
     setHint(false);
     setCur(i);
     A.setChordMode(!!R.targets[i]?.chord);
+    R.take?.ask(noteInfo(i), R.advAt);
   }
-  function advance() {
+  function advance(how = 'skipped', heard) {
     const i = R.cur;
+    R.take?.close(how, heard);
     R.prevPcs = new Set(R.targets[i].pcs);
     setStatus((s) => ({ ...s, [i]: 'ok' }));
     const k = R.order.indexOf(i);
@@ -110,11 +138,12 @@ export default function Player({ piece, onExit, next }) {
     R.demo = false;
     R.mode = m;
     setMode(m);
-    R.wrongs = 0; R.missed = {}; R.prevPcs = new Set(); R.lastWrong = 0;
+    R.wrongs = 0; R.missed = {}; R.prevPcs = new Set(sync ? [pc(sync.midi)] : []); R.lastWrong = 0;
     R.start = performance.now();
     if (!order.length) return;
     await ensureMic();
     A.keepAwake(true);
+    startTake(m);
     if (m === 'wait') {
       R.phase = 'play';
       setPhase('play');
@@ -180,7 +209,7 @@ export default function Player({ piece, onExit, next }) {
           const i = R.order[F.judge];
           const tMs = F.perf0 + piece.slices[i].t * spb * 1000 + lat;
           if (nowP > tMs + LATE) {
-            if (F.hit[i] === undefined) setStatus((s) => ({ ...s, [i]: 'miss' }));
+            if (F.hit[i] === undefined) { setStatus((s) => ({ ...s, [i]: 'miss' })); R.take?.judged(noteInfo(i), 'missed'); }
             F.judge++;
           } else break;
         }
@@ -206,6 +235,7 @@ export default function Player({ piece, onExit, next }) {
       if (st.update(f) && st.done) {
         F.hit[i] = Math.max(-EARLY, Math.min(LATE, f.t - tMs - 40));
         setStatus((s) => ({ ...s, [i]: 'ok' }));
+        R.take?.judged(noteInfo(i), 'ok', F.hit[i], st.by);
         // one strike counts once: later notes start listening fresh from here
         for (let j = k + 1; j < R.order.length; j++) { const o = F.open[R.order[j]]; if (o) o.armed = false; }
         F.after = f.t + 1;
@@ -252,6 +282,7 @@ export default function Player({ piece, onExit, next }) {
       };
     }
     res.best = recordBest(piece.id, res.mode, res.score);
+    endTake(true, res.score);
     setResult(res);
     setPhase('done');
   }
@@ -271,6 +302,7 @@ export default function Player({ piece, onExit, next }) {
   function turnOff() {
     const i = R.cur;
     if (i < 0) return;
+    R.take?.close('off');
     const next = new Set(off);
     next.add(i);
     setOffState(next);
@@ -284,6 +316,12 @@ export default function Player({ piece, onExit, next }) {
   function manualStep() {
     if (phase === 'play' && mode === 'wait' && !demo) advance();
   }
+  // A diagnostic run goes straight in after its test note.
+  useEffect(() => {
+    if (!sync) return;
+    const id = setTimeout(() => begin('wait'), 600);
+    return () => clearTimeout(id);
+  }, []);
   useEffect(() => {
     const onKey = (e) => { if (e.code === 'Space' || e.code === 'ArrowRight') { e.preventDefault(); manualStep(); } };
     window.addEventListener('keydown', onKey);
@@ -302,7 +340,7 @@ export default function Player({ piece, onExit, next }) {
         <button className="icon" onClick={() => { stopAll(); if (R.demo) A.hush(); onExit(); }} aria-label="Back">←</button>
         <div className="ptitle">
           <b>{piece.title}</b>
-          <span>{keyLabel(piece.key)} · {piece.time[0]}/{piece.time[1]} · ♩ {Math.round(piece.tempo * (mode === 'flow' ? speed : 1))}{piece.sub ? ' · ' + piece.sub : ''}</span>
+          <span>{keyLabel(piece.key)} · {piece.time[0]}/{piece.time[1]} · ♩ {Math.round(piece.tempo * (mode === 'flow' ? speed : 1))}{piece.sub ? ' · ' + piece.sub : ''}{dev.email && dev.on ? ' · saving' : ''}</span>
         </div>
         <div className="seg" role="group" aria-label="Mode">
           <button className={mode === 'wait' ? 'on' : ''} onClick={() => { if (phase !== 'play') setMode('wait'); }}>Wait</button>
@@ -351,6 +389,7 @@ export default function Player({ piece, onExit, next }) {
               <div className="stars">{[0.6, 0.8, 0.95].map((t, i) => <span key={i} className={result.score >= t * 100 ? 'on' : ''}>●</span>)}</div>
               <p>{result.line}{result.best ? ' · new best' : ''}</p>
               {result.tip && <p className="tip">{result.tip}</p>}
+              {dev.email && dev.on && STATUS[dev.status] && <small>{STATUS[dev.status]}</small>}
               <div className="row">
                 {next && <button className="primary" onClick={() => { stopAll(); next.go(); }}>{next.label} →</button>}
                 <button className={next ? 'ghost' : 'primary'} onClick={() => begin(result.mode)}>Again</button>
@@ -393,7 +432,7 @@ export default function Player({ piece, onExit, next }) {
           {demo && <p className="look">Listening… <button className="chip" onClick={listenDemo}>Stop</button></p>}
           {phase === 'play' && mode === 'wait' && !demo && (
             <div className="row tight">
-              <button className="chip" onClick={() => setHint(true)}>Hint</button>
+              <button className="chip" onClick={() => { setHint(true); R.take?.hint(); }}>Hint</button>
               <button className="chip" onClick={hearTarget}>Hear it</button>
               <button className="chip" onClick={manualStep}>Skip</button>
               <button className="chip" onClick={turnOff} title="Switch this note off for good">Note’s wrong? Turn off</button>

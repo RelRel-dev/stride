@@ -6,6 +6,8 @@ import Learn from './screens/Learn.jsx';
 import Chords from './screens/Chords.jsx';
 import NameChord from './screens/NameChord.jsx';
 import Sheet from './screens/Sheet.jsx';
+import Diagnostics from './dev/Diagnostics.jsx';
+import Keys from './dev/Keys.jsx';
 
 export default function App() {
   const [stack, setStack] = useState([{ name: 'home' }]);
@@ -19,7 +21,7 @@ export default function App() {
 
   let view;
   switch (top.name) {
-    case 'play': view = <Player key={top.piece.id + (top.k || '')} piece={top.piece} next={top.next} onExit={nav.back} />; break;
+    case 'play': view = <Player key={top.piece.id + (top.k || '')} piece={top.piece} next={top.next} sync={top.sync} onExit={nav.back} />; break;
     case 'library': view = <Library nav={nav} />; break;
     case 'song': view = <SongDetail nav={nav} song={top.song} />; break;
     case 'chords': view = <Chords nav={nav} init={top.init} />; break;
@@ -31,6 +33,8 @@ export default function App() {
     case 'circle': view = <CircleScreen nav={nav} />; break;
     case 'tech': view = <Techniques nav={nav} />; break;
     case 'prog': view = <Progressions nav={nav} />; break;
+    case 'dev': view = <Diagnostics nav={nav} />; break;
+    case 'keys': view = <Keys nav={nav} />; break;
     case 'settings': view = <Settings nav={nav} />; break;
     default: view = <Home nav={nav} />;
   }

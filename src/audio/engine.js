@@ -119,6 +119,11 @@ export const micSettings = { sensitivity: 1 }; // 0.5 … 2
 export function onFrame(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 export function setChordMode(on) { wantChroma = on; }
 export const micActive = () => !!stream;
+// What the browser really gave us. Safari can ignore some of what startMic asks for.
+export function micInfo() {
+  const s = stream?.getAudioTracks()[0]?.getSettings?.();
+  return s ? { echoCancellation: s.echoCancellation, noiseSuppression: s.noiseSuppression, autoGainControl: s.autoGainControl, sampleRate: ctx?.sampleRate } : null;
+}
 
 export async function startMic() {
   if (stream) return true;

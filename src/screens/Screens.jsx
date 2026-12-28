@@ -10,6 +10,7 @@ import Staff from '../components/Staff.jsx';
 import Circle from '../components/Circle.jsx';
 import Keyboard from '../components/Keyboard.jsx';
 import * as A from '../audio/engine.js';
+import DevCorner, { useDev } from '../dev/DevCorner.jsx';
 import { getBest, getSettings, setSettings, resetStats } from '../store.js';
 
 export function Page({ title, nav, children, right, className = '' }) {
@@ -73,8 +74,10 @@ function Icon({ kind }) {
 }
 
 export function Home({ nav }) {
+  const dev = useDev();
   return (
     <div className="page home">
+      <DevCorner nav={nav} />
       <div className="scroll">
         <section className="hero">
           <div className="brand">
@@ -96,6 +99,7 @@ export function Home({ nav }) {
               <span>{t.sub}</span>
             </button>
           ))}
+          {dev.email && <button className="tile" onClick={() => nav.go('dev')}><Icon kind="chord" /><b>Diagnostics</b><span>Mic tests, just for you</span></button>}
         </section>
       </div>
     </div>

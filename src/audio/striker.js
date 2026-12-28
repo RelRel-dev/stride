@@ -24,6 +24,7 @@ export class Striker {
     this.yin = {};
     this.riseLo = {};
     this.struck = new Set();
+    this.by = null; // which check caught the last note: expected or pitch
   }
 
   level(f, p) {
@@ -62,7 +63,7 @@ export class Striker {
         const r = this.rising[p];
         this.peakRms[p] = Math.max(this.peakRms[p] || 0, f.rms);
         const held = f.t - r >= 110 && f.rms >= this.peakRms[p] * 0.3 && v >= (this.riseLo[p] || 0) * 1.5;
-        if (real && held && v >= this.maxEx * (this.chord ? 0.12 : 0.3)) { this.struck.add(p); changed = true; delete this.rising[p]; }
+        if (real && held && v >= this.maxEx * (this.chord ? 0.12 : 0.3)) { this.struck.add(p); this.by = 'expected'; changed = true; delete this.rising[p]; }
       }
     }
     // backup: the single-pitch tracker, for a new pitch or a fresh attack. It too must still be sounding
@@ -71,7 +72,7 @@ export class Striker {
       const y = this.yin[p];
       y.pk = Math.max(y.pk, f.rms);
       if (f.t - y.t > 420 || f.rms < y.pk * 0.3) { delete this.yin[p]; continue; }
-      if (f.t - y.t >= 110 && f.midi != null && pc(f.midi) === p && !this.struck.has(p)) { this.struck.add(p); changed = true; delete this.yin[p]; }
+      if (f.t - y.t >= 110 && f.midi != null && pc(f.midi) === p && !this.struck.has(p)) { this.struck.add(p); this.by = 'pitch'; changed = true; delete this.yin[p]; }
     }
     if (f.midi != null) {
       const p = pc(f.midi);

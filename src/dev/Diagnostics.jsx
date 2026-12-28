@@ -1,0 +1,67 @@
+import { useEffect, useRef, useState } from 'react';
+import { Page } from '../screens/Screens.jsx';
+import * as A from '../audio/engine.js';
+import { midiLabel } from '../music/theory.js';
+import { STATUS, useDev } from './DevCorner.jsx';
+import { canReadKeys } from './keys.js';
+import { setOn, signOut } from './saver.js';
+import Setup from './Setup.jsx';
+import { TESTS, makeTest } from './tests.js';
+
+export default function Diagnostics({ nav }) {
+  const dev = useDev();
+  const [test, setTest] = useState(null);
+  const [heard, setHeard] = useState(null);
+  const [err, setErr] = useState('');
+  const meterRef = useRef(null);
+
+  // One test note first: it lines the iPad's clock up with the laptop's.
+  useEffect(() => {
+    if (!test || err) return;
+    const from = performance.now() + 300;
+    let done = false, timer;
+    const off = A.onFrame((f) => {
+      if (meterRef.current) meterRef.current.style.transform = `scaleX(${f.level.toFixed(3)})`;
+      if (done || f.muted || !f.tonal || f.onset < from || f.t - f.onset < 110 || !f.picks.length) return;
+      done = true;
+      const sync = { at: Math.round(Date.now() - (performance.now() - f.onset)), midi: f.picks[0], heard: midiLabel(f.picks[0]) };
+      setHeard(sync.heard);
+      timer = setTimeout(() => nav.replace('play', { piece: makeTest(test), sync }), 1200);
+    });
+    return () => { off(); clearTimeout(timer); };
+  }, [test, err, nav]);
+
+  async function start(t) {
+    setErr(''); setHeard(null);
+    try { A.getCtx(); await A.startMic(); setTest(t); } catch { setErr('Couldn’t open the mic. Check that this site is allowed to use it.'); }
+  }
+
+  if (!dev.email) return <Page title="Diagnostics" nav={nav}><p>Sign in with Dev on the home screen first.</p></Page>;
+  return (
+    <Page title="Diagnostics" nav={nav}>
+      {test ? (
+        <div className="miccheck">
+          <b>{heard || 'Test note'}</b>
+          <span role="status">{heard ? 'Got it. Here comes the music.' : 'Play the A above middle C once.'}</span>
+          <div className="meter big"><i ref={meterRef} /></div>
+          <button className="ghost" onClick={() => setTest(null)}>Cancel</button>
+        </div>
+      ) : (
+        <>
+          {err && <p className="err" role="alert">{err}</p>}
+          <section className="tiles">
+            {TESTS.map((t) => <button key={t.id} className="tile" onClick={() => start(t)}><b>{t.name}</b><span>{t.sub}</span></button>)}
+            {canReadKeys() && <button className="tile" onClick={() => nav.go('keys')}><b>Record piano keys</b><span>On the laptop, with the piano plugged in by USB</span></button>}
+          </section>
+          <Setup />
+          <p className="fine">Before each take: check the surround light, since it may reset when the piano is switched off, and keep headphones unplugged.</p>
+          <p>{dev.on ? 'Saving is on. Every play-through goes to Rel OS.' : 'Saving is off. Nothing is kept.'}{STATUS[dev.status] ? ' ' + STATUS[dev.status] : ''}</p>
+          <div className="row">
+            <button className="ghost" onClick={() => setOn(!dev.on)}>{dev.on ? 'Stop saving' : 'Start saving'}</button>
+            <button className="ghost" onClick={() => { signOut().catch(() => {}); nav.home(); }}>Sign out</button>
+          </div>
+        </>
+      )}
+    </Page>
+  );
+}
