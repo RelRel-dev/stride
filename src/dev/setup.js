@@ -1,4 +1,5 @@
 // How the room was set up for a take: piano, iPad position, volume and surround. Kept on this device.
+import { setRoom } from '../audio/ears.js';
 import { midiLabel } from '../music/theory.js';
 
 const KEY = 'stride.dev.setup';
@@ -12,6 +13,10 @@ export const whites = (keys) => { const [a, b] = SIZES[keys]; return Array.from(
 export const blackAfter = (m) => isBlack(m + 1);
 
 export function getSetup() { try { return { ...START, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return START; } }
+// Each setup teaches the mic separately. Small nudges still count as the same one.
+export function pickRoom(s = getSetup()) {
+  setRoom(s.set ? [s.piano.trim(), s.keys, Math.round(s.x / 10), Math.round(s.y / 15), Math.round(s.tilt / 10), s.upright, s.volume, s.surround].join('|') : 'home');
+}
 export function saveSetup(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } }
 
 export const nearKey = ({ x, keys }) => { const w = whites(keys); return midiLabel(w[Math.min(w.length - 1, Math.floor((x / 100) * w.length))]); };

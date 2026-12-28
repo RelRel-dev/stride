@@ -16,4 +16,5 @@ Push this folder to a new GitHub repo, then import it in Vercel. Vercel detects 
 - `src/music/theory.js`: spelling, keys, chords, roman numerals, circle of fifths.
 - `src/audio/engine.js`: Rhodes synth, metronome, mic pitch detection (YIN) and chord detection.
 - `src/dev`: dev sign-in and saving. Off for everyone; signing in with the Rel OS login (Dev, top corner of Home) saves each play-through to the `stride_sessions` table in Rel OS. Signing in also adds a Diagnostics page with the fixed test set (`src/dev/tests.js`). On a laptop in Chrome, Diagnostics > Record piano keys logs the real key presses over USB MIDI, to check the mic against. Diagnostics > Results graphs each take, with the FFT of every strike, and exports a picture and spreadsheets. Needs the two keys in `.env.example`, and `supabase/04-stride.sql` from the Rel OS repo.
+- `src/audio/ears.js`: learns which keys this room makes weak, on this device only. `striker.js` uses it.
 - `src/components/Staff.jsx`: the notation renderer. `Player.jsx`: wait mode and flow mode.

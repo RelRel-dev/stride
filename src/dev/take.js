@@ -5,7 +5,7 @@ import { pack } from './fft.js';
 const MAX_ATTACKS = 1500;
 const MAX_FFTS = 300; // about 150 KB a take
 const FFT_AFTER = 170; // ms after the strike, so the FFT's window holds the note rather than what came before
-const r3 = (n) => Math.round(n * 1000) / 1000;
+const r3 = (n) => Math.round(n * 10000) / 10000;
 
 export class Take {
   constructor(info, at = performance.now()) {
@@ -56,6 +56,7 @@ export class Take {
     const a = this.attacks[this.attacks.length - 1];
     if (!a || f.onset !== this.lastOnset || f.t - f.onset > 250 || a.t !== this.ms(f.onset)) return;
     a.level = Math.max(a.level, r3(f.rms));
+    a.gate = r3(f.gate);
     if (f.midi != null) a.pitch = label(f.midi);
     if (f.picks?.length) a.strongest = label(f.picks[0]);
     if (f.db && !a.fft && f.t - f.onset >= FFT_AFTER && this.attacks.length <= MAX_FFTS) {

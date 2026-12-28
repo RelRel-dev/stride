@@ -7,8 +7,24 @@ import { midiLabel } from '../music/theory.js';
 import { STATUS, useDev } from './DevCorner.jsx';
 import { canReadKeys } from './keys.js';
 import { setOn, signOut } from './saver.js';
+import { pickRoom } from './setup.js';
+import { forget, heardCount, lifts } from '../audio/ears.js';
 import Setup from './Setup.jsx';
 import { TESTS, makeTest } from './tests.js';
+
+// What the mic has learned about this setup, in plain sight, with a way to wipe it.
+function Ears() {
+  const [, again] = useState(0);
+  pickRoom();
+  const n = heardCount(), up = Object.entries(lifts()).sort((a, b) => b[1] - a[1]);
+  return (
+    <section aria-label="What the mic has learned">
+      <h3>What the mic has learned here</h3>
+      <p>{up.length ? `Going easier on ${up.map(([m, db]) => `${midiLabel(+m)} (${Math.round(db)} dB weak)`).join(', ')}.` : n ? 'No key stands out as weak yet.' : 'Nothing yet for this setup. Play a test and it starts learning.'}</p>
+      {n > 0 && <p className="fine">From {n} counted notes. Moving the iPad or changing the volume or surround starts a new lesson. <button className="linkish" onClick={() => { forget(); again((x) => x + 1); }}>Forget this one</button></p>}
+    </section>
+  );
+}
 
 export default function Diagnostics({ nav }) {
   const dev = useDev();
@@ -36,6 +52,7 @@ export default function Diagnostics({ nav }) {
 
   async function start(t) {
     setErr(''); setHeard(null);
+    pickRoom();
     try { A.getCtx(); await A.startMic(); setTest(t); } catch { setErr('Couldn’t open the mic. Check that this site is allowed to use it.'); }
   }
 
@@ -63,6 +80,7 @@ export default function Diagnostics({ nav }) {
           </section>
           <Setup />
           <p className="fine">Before each take: check the surround light, since it may reset when the piano is switched off, and keep headphones unplugged.</p>
+          <Ears />
           <p>{dev.on ? 'Saving is on. Every play-through goes to Rel OS.' : 'Saving is off. Nothing is kept.'}{STATUS[dev.status] ? ' ' + STATUS[dev.status] : ''}</p>
           <div className="row">
             <button className="ghost" onClick={() => setOn(!dev.on)}>{dev.on ? 'Stop saving' : 'Start saving'}</button>

@@ -4,7 +4,8 @@ import Circle from './Circle.jsx';
 import { targetFor, xAt } from '../music/piece.js';
 import { pc, midiLabel, noteLabel, keyLabel, pretty, chordCirclePos, keyCircleIdx, PC_NAMES } from '../music/theory.js';
 import * as A from '../audio/engine.js';
-import { METHODS, Striker } from '../audio/striker.js';
+import { learn, lifts } from '../audio/ears.js';
+import { METHODS, Striker, sounding } from '../audio/striker.js';
 import { Take } from '../dev/take.js';
 import { setupStamp } from '../dev/setup.js';
 import { save, saving } from '../dev/saver.js';
@@ -57,7 +58,7 @@ export default function Player({ piece, onExit, next, sync }) {
   }
   function startTake(m) {
     const { sensitivity, strictOctave, latency } = getSettings();
-    R.take = saving() ? new Take({ song: piece.id, title: piece.title, mode: m, method: METHODS[method].label, sync, room: setupStamp(), hand: listen, tempo: Math.round(piece.tempo * (m === 'flow' ? speed : 1)), settings: { sensitivity, strictOctave, latency }, mic: A.micInfo(), device: navigator.userAgent }) : null;
+    R.take = saving() ? new Take({ song: piece.id, title: piece.title, mode: m, method: METHODS[method].label, sync, room: setupStamp(), lifts: lifts(), hand: listen, tempo: Math.round(piece.tempo * (m === 'flow' ? speed : 1)), settings: { sensitivity, strictOctave, latency }, mic: A.micInfo(), device: navigator.userAgent }) : null;
   }
   function endTake(finished, score) {
     const take = R.take;
@@ -90,7 +91,10 @@ export default function Player({ piece, onExit, next, sync }) {
     if (!tg) return;
     if (R.striker.update(f)) {
       if (tg.chord) { setSeen([...R.striker.struck]); R.take?.got(tg.notes.filter((n) => R.striker.struck.has(pc(n.midi))).map(noteLabel)); }
-      if (R.striker.done) return advance('ok', { t: f.t, onset: f.onset, by: R.striker.by, level: f.rms });
+      if (R.striker.done) {
+        learnFrom(tg, f);
+        return advance('ok', { t: f.t, onset: f.onset, by: R.striker.by, level: f.rms });
+      }
     }
     // count a wrong note: a fresh, clear note that isn't wanted (and isn't the last one still ringing)
     const wrong = f.tonal && f.picks[0] != null ? pc(f.picks[0]) : null;
@@ -100,6 +104,14 @@ export default function Player({ piece, onExit, next, sync }) {
       R.take?.wrong(midiLabel(f.picks[0]), f.t);
       R.missed[tg.pcs[0]] = (R.missed[tg.pcs[0]] || 0) + 1;
     }
+  }
+
+  // How strong each counted key came through, for ears.js. Skips a key sitting on a lower one's overtone, since that
+  // strength isn't its own.
+  function learnFrom(tg, f) {
+    if (!f.pr) return;
+    const keys = [...new Set(tg.midis.map((m) => sounding(f, m)).filter((m) => m !== null))];
+    for (const m of keys) if (!keys.some((q) => [12, 19, 24, 28, 31].includes(m - q))) learn(m, f.ex[m]);
   }
 
   function goTo(i) {

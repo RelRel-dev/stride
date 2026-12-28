@@ -112,7 +112,7 @@ let timer = null;
 let wantChroma = false;
 const state = {
   rmsHist: [], floor: 0.003, lastMidi: null, stableMidi: null, stableCount: 0,
-  onset: 0, prevRms: 0, recentMin: 1, chordHits: new Map(),
+  onset: 0, onsetPeak: 0, prevRms: 0, recentMin: 1, chordHits: new Map(),
 };
 export const micSettings = { sensitivity: 1 }; // 0.5 … 2
 
@@ -245,7 +245,7 @@ export function analyse(specDb, sr, n, mag) {
   // (about a semitone either side). A struck string gives sharp peaks; a bump or knock gives a flat smear.
   const harm = (m) => {
     const f0 = 440 * 2 ** ((m - 69) / 12);
-    let ex = 0, pr = 0, wsum = 0;
+    let ex = 0, pr = 0, wsum = 0, own = 0, most = 0;
     for (let h = 1; h <= 6; h++) {
       const f = f0 * h;
       if (f > sr / 2 - 200) break;
@@ -256,22 +256,33 @@ export function analyse(specDb, sr, n, mag) {
       }
       const bg = cnt ? sum / cnt : 0;
       const w = SAL_W[h - 1];
+      if (h === 1) { // a hump with a dip on both sides; an average of the surroundings fails down low, where humps are wide
+        const at = Math.round(b);
+        let left = Infinity, right = Infinity;
+        for (let i = 2; i <= 6; i++) { left = Math.min(left, mag[at - i] ?? Infinity); right = Math.min(right, mag[at + i] ?? Infinity); }
+        if (pk > 2.5 * Math.max(left, right)) own = pk;
+      }
+      if (pk > most) most = pk;
       ex += w * Math.max(0, pk - 2.5 * bg);
       pr += w * (pk / Math.max(bg, 1e-12));
       wsum += w;
     }
-    return { ex, pr: wsum ? pr / wsum : 0 };
+    return { ex, pr: wsum ? pr / wsum : 0, own: most ? own / most : 0 };
   };
   const ex = new Float32Array(101);
+  const own = new Float32Array(101); // the key's own frequency against its strongest overtone: 0 means it isn't there
+  const pr = new Float32Array(101); // how sharp each key's peaks are: 1 is flat noise
   const pcEx = new Float32Array(12);
   for (let m = 28; m <= 100; m++) {
-    const v = harm(m).ex;
+    const h = harm(m), v = h.ex;
+    pr[m] = h.pr;
+    own[m] = h.own;
     ex[m] = v;
     if (v > pcEx[m % 12]) pcEx[m % 12] = v;
   }
   const tone = picks.length ? harm(picks[0]).pr : 0;
   const clean = tone >= 4 ? picks.filter((m, i) => i === 0 || harm(m).pr >= 3) : [];
-  return { sal, pcSal, peak, picks: clean, tone, ex, pcEx };
+  return { sal, pcSal, peak, picks: clean, tone, ex, pcEx, pr, own };
 }
 
 // Kept for older callers: pitch classes of the notes sounding.
@@ -280,6 +291,16 @@ export function chordPcs(specDb, sr, n) {
   const out = a.picks.map((m) => m % 12);
   out.low = a.picks.length ? Math.min(...a.picks) : null;
   return out;
+}
+
+// A chord swells: its notes land up to ~50 ms apart and keep getting louder, which used to read as a second strike
+// about 100 ms later. Within this window only something much louder is a new one.
+const ONE_STRIKE = 150;
+function strike(at, rms) {
+  const since = at - state.onset;
+  if (since <= 90 || (since < ONE_STRIKE && rms < state.onsetPeak * 1.8)) return;
+  state.onset = at;
+  state.onsetPeak = rms;
 }
 
 function tick(buf, spec) {
@@ -295,14 +316,16 @@ function tick(buf, spec) {
   state.floor = Math.min(Math.max(state.floor * 1.003, 0.0004), Math.max(rms, 0.0004));
   const sens = micSettings.sensitivity;
   // anything clearly above the room counts as sound; sensitivity lowers the bar further
-  const gate = Math.max(0.0012, state.floor * 2.2) / sens;
+  // The first number only matters in a very quiet room. A soft C4 on Rel's piano reached the iPad at about 0.001.
+  const gate = Math.max(0.0006, state.floor * 2.2) / sens;
 
   // onset: a sharp rise in loudness (backup for the per-note check below)
   state.rmsHist.push(rms);
   if (state.rmsHist.length > 8) state.rmsHist.shift();
   const recentMin = Math.min(...state.rmsHist.slice(0, -1));
   const prev = state.rmsHist[state.rmsHist.length - 2] ?? 0;
-  if (!muted && rms > gate && rms > recentMin * 1.4 && rms > prev * 1.15 && now - state.onset > 90) state.onset = now;
+  if (!muted && rms > gate && rms > recentMin * 1.4 && rms > prev * 1.15) strike(now, rms);
+  state.onsetPeak = Math.max(state.onsetPeak * (now - state.onset > ONE_STRIKE ? 0 : 1), rms);
 
   // spectrum: every key's strength, plus the notes sounding
   freqAn.getFloatFrequencyData(spec);
@@ -329,7 +352,7 @@ function tick(buf, spec) {
   state.lastMidi = midi;
   const stable = state.stableCount >= 3;
   if (stable && midi !== state.stableMidi) {
-    if (state.stableMidi !== null && Math.abs(midi - state.stableMidi) % 12 !== 0) state.onset = Math.max(state.onset, now - 60);
+    if (state.stableMidi !== null && Math.abs(midi - state.stableMidi) % 12 !== 0) strike(now - 60, rms);
     state.stableMidi = midi;
   }
   if (!stable && midi === null && rms < gate) state.stableMidi = null;
@@ -340,7 +363,7 @@ function tick(buf, spec) {
   const frame = {
     t: now, rms, level, gate, midi: stable ? midi : null, raw: midi, cents, clarity, onset: state.onset, muted,
     chord, chordLow: chord?.low ?? null,
-    tonal: !!tonal, tone: an.tone, picks, sal: an.sal, pcSal: an.pcSal, ex: an.ex, pcEx: an.pcEx, peak: pk, db: spec, binHz: c.sampleRate / freqAn.fftSize,
+    tonal: !!tonal, tone: an.tone, picks, sal: an.sal, pcSal: an.pcSal, ex: an.ex, pcEx: an.pcEx, pr: an.pr, own: an.own, peak: pk, db: spec, binHz: c.sampleRate / freqAn.fftSize,
   };
   for (const fn of listeners) fn(frame);
 }

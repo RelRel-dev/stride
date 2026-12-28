@@ -5,6 +5,7 @@
 // (a fresh strike, not one still ringing) and the spectrum agrees it's really a sounding note,
 // not just an overtone of something else.
 import { pc } from '../music/theory.js';
+import { gainTable } from './ears.js';
 
 const HIST = 12; // ~300 ms of frames to measure a rise against
 
@@ -14,6 +15,14 @@ export const METHODS = {
   expected: { name: 'Expected note', label: 'expected note only' },
   pitch: { name: 'Pitch only', label: 'pitch only' },
 };
+
+// Any octave counts, so a wanted F♯4 is often really an F♯3. Gives the key that is sounding: the lowest octave whose own
+// frequency is really there. An octave too low has only borrowed overtones and nothing of its own.
+const OWN = 0.12;
+export function sounding(f, midi) {
+  const near = [-24, -12, 0, 12].map((o) => midi + o).filter((m) => m >= 28 && m <= 100);
+  return near.find((m) => f.pr[m] >= 4 && f.own[m] >= OWN) ?? null;
+}
 
 export class Striker {
   constructor() { this.reset([]); }
@@ -43,6 +52,19 @@ export class Striker {
     return v;
   }
 
+  // A key this room makes weak (see ears.js) can be real without making the list of loudest notes. It passes on softer
+  // evidence, but only here, where that very key is the one being waited for, and only with a clean peak of its own.
+  // Turning weak keys up everywhere was tried on real takes and was worse: they drowned out the rest of the chord.
+  weakButReal(f, p) {
+    if (!this.chord || !f.pr) return false;
+    const g = gainTable();
+    return this.midis.some((w) => {
+      if (pc(w) !== p) return false;
+      const m = this.strict ? w : sounding(f, w);
+      return m !== null && g[m] > 1 && f.pr[m] >= 4 && f.ex[m] * g[m] >= this.maxEx * 0.2;
+    });
+  }
+
   // Returns true when something new got struck.
   update(f) {
     if (f.muted || f.t < this.at) return false;
@@ -65,13 +87,14 @@ export class Striker {
       if (f.tonal && v > lo * 1.5 && v > back * 1.35 && v > last * 1.02 && !this.rising[p]) { this.rising[p] = f.t; this.peakRms[p] = f.rms; this.riseLo[p] = lo; }
       // confirmed when the spectrum shows it as a real note (the main note for single notes)
       const real = this.chord ? pickPcs.includes(p) : pickPcs[0] === p || (pickPcs.includes(p) && v >= this.maxEx * 0.7);
+      const weak = !real && this.weakButReal(f, p);
       if (this.rising[p] && f.t - this.rising[p] > 420) delete this.rising[p];
       if (this.rising[p]) {
         // a knock or bump dies away within ~0.1 s; a piano note is still sounding
         const r = this.rising[p];
         this.peakRms[p] = Math.max(this.peakRms[p] || 0, f.rms);
         const held = f.t - r >= 110 && f.rms >= this.peakRms[p] * 0.3 && v >= (this.riseLo[p] || 0) * 1.5;
-        if (real && held && v >= this.maxEx * (this.chord ? 0.12 : 0.3)) { this.struck.add(p); this.by = 'expected'; changed = true; delete this.rising[p]; }
+        if (held && (weak || (real && v >= this.maxEx * (this.chord ? 0.12 : 0.3)))) { this.struck.add(p); this.by = 'expected'; changed = true; delete this.rising[p]; }
       }
     }
     if (this.method === 'expected') return changed;
