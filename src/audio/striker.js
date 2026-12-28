@@ -8,10 +8,18 @@ import { pc } from '../music/theory.js';
 
 const HIST = 12; // ~300 ms of frames to measure a rise against
 
+// Which checks may count a note. Normal play uses both; Diagnostics can run one on its own to compare them.
+export const METHODS = {
+  both: { name: 'Both', label: 'expected note, pitch as backup' },
+  expected: { name: 'Expected note', label: 'expected note only' },
+  pitch: { name: 'Pitch only', label: 'pitch only' },
+};
+
 export class Striker {
   constructor() { this.reset([]); }
 
-  reset(midis, { strict = false, prevPcs = new Set(), at = performance.now() } = {}) {
+  reset(midis, { strict = false, prevPcs = new Set(), at = performance.now(), method = 'both' } = {}) {
+    this.method = method;
     this.midis = midis;
     this.pcs = [...new Set(midis.map(pc))];
     this.chord = this.pcs.length > 1;
@@ -42,7 +50,7 @@ export class Striker {
     const picks = f.picks || [];
     const pickPcs = picks.map(pc);
     this.maxEx = f.pcEx ? Math.max(...f.pcEx) : 0;
-    for (const p of this.pcs) {
+    if (this.method !== 'pitch') for (const p of this.pcs) {
       if (this.struck.has(p)) continue;
       const v = this.level(f, p);
       const h = this.hist[p];
@@ -66,6 +74,7 @@ export class Striker {
         if (real && held && v >= this.maxEx * (this.chord ? 0.12 : 0.3)) { this.struck.add(p); this.by = 'expected'; changed = true; delete this.rising[p]; }
       }
     }
+    if (this.method === 'expected') return changed;
     // backup: the single-pitch tracker, for a new pitch or a fresh attack. It too must still be sounding
     // ~0.1 s later, so a pitched knock on the piano case or the stand doesn't count.
     for (const p of Object.keys(this.yin).map(Number)) {
@@ -77,7 +86,10 @@ export class Striker {
     if (f.midi != null) {
       const p = pc(f.midi);
       const okOct = !this.strict || this.midis.some((m) => m === f.midi);
-      if (this.pcs.includes(p) && !this.struck.has(p) && !this.yin[p] && okOct && !this.prev.has(p)) this.yin[p] = { t: f.t, pk: f.rms };
+      // a repeat of the last note may just be that note still ringing. On its own, pitch has to accept repeats,
+      // so there it needs a strike since the last note was counted.
+      const fresh = !this.prev.has(p) || (this.method === 'pitch' && f.onset > this.at);
+      if (this.pcs.includes(p) && !this.struck.has(p) && !this.yin[p] && okOct && fresh) this.yin[p] = { t: f.t, pk: f.rms };
     }
     return changed;
   }

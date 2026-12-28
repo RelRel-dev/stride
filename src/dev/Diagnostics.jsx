@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Page } from '../screens/Screens.jsx';
 import * as A from '../audio/engine.js';
+import { METHODS } from '../audio/striker.js';
+import { getSettings, setSettings } from '../store.js';
 import { midiLabel } from '../music/theory.js';
 import { STATUS, useDev } from './DevCorner.jsx';
 import { canReadKeys } from './keys.js';
@@ -13,6 +15,7 @@ export default function Diagnostics({ nav }) {
   const [test, setTest] = useState(null);
   const [heard, setHeard] = useState(null);
   const [err, setErr] = useState('');
+  const [method, setMethod] = useState(() => (METHODS[getSettings().testMethod] ? getSettings().testMethod : 'both'));
   const meterRef = useRef(null);
 
   // One test note first: it lines the iPad's clock up with the laptop's.
@@ -26,10 +29,10 @@ export default function Diagnostics({ nav }) {
       done = true;
       const sync = { at: Math.round(Date.now() - (performance.now() - f.onset)), midi: f.picks[0], heard: midiLabel(f.picks[0]) };
       setHeard(sync.heard);
-      timer = setTimeout(() => nav.replace('play', { piece: makeTest(test), sync }), 1200);
+      timer = setTimeout(() => nav.replace('play', { piece: makeTest(test, method), sync }), 1200);
     });
     return () => { off(); clearTimeout(timer); };
-  }, [test, err, nav]);
+  }, [test, err, nav, method]);
 
   async function start(t) {
     setErr(''); setHeard(null);
@@ -49,6 +52,10 @@ export default function Diagnostics({ nav }) {
       ) : (
         <>
           {err && <p className="err" role="alert">{err}</p>}
+          <div className="seg" role="group" aria-label="How the mic checks notes">
+            {Object.entries(METHODS).map(([id, m]) => <button key={id} className={method === id ? 'on' : ''} aria-pressed={method === id} onClick={() => { setMethod(id); setSettings({ testMethod: id }); }}>{m.name}</button>)}
+          </div>
+          <p className="fine">{method === 'pitch' ? 'Pitch only hears one note at a time, so use it with the Simple test. Chords will likely get stuck.' : 'How the mic checks notes in these tests. Songs always use both.'}</p>
           <section className="tiles">
             {TESTS.map((t) => <button key={t.id} className="tile" onClick={() => start(t)}><b>{t.name}</b><span>{t.sub}</span></button>)}
             <button className="tile" onClick={() => nav.go('results')}><b>Results</b><span>Graphs of each take, with the FFT, to look at or export</span></button>

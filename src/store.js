@@ -9,7 +9,7 @@ try {
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* ignore */ } };
 
 export const DEFAULT_SETTINGS = {
-  sensitivity: 1, strictOctave: false, names: false, latency: 90, speed: 1, hand: 'rh',
+  sensitivity: 1, strictOctave: false, names: false, latency: 90, speed: 1, hand: 'rh', testMethod: 'both',
 };
 export const getSettings = () => ({ ...DEFAULT_SETTINGS, ...data.settings });
 export function setSettings(patch) { data.settings = { ...data.settings, ...patch }; save(); }
