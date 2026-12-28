@@ -5,6 +5,7 @@ import { targetFor, xAt } from '../music/piece.js';
 import { pc, midiLabel, noteLabel, keyLabel, pretty, chordCirclePos, keyCircleIdx, PC_NAMES } from '../music/theory.js';
 import * as A from '../audio/engine.js';
 import { learn, lifts } from '../audio/ears.js';
+import { switches } from '../audio/switches.js';
 import { METHODS, Striker, sounding } from '../audio/striker.js';
 import { Take } from '../dev/take.js';
 import { setupStamp } from '../dev/setup.js';
@@ -12,6 +13,7 @@ import { save, saving } from '../dev/saver.js';
 import { STATUS, useDev } from '../dev/DevCorner.jsx';
 import { getSettings, setSettings, recordBest, getBest, getOff, setOff } from '../store.js';
 
+const RINGS = 6000; // ms a played note may still be heard for
 const EARLY = 260, LATE = 330; // ms timing window in flow mode
 
 export default function Player({ piece, onExit, next, sync }) {
@@ -58,7 +60,7 @@ export default function Player({ piece, onExit, next, sync }) {
   }
   function startTake(m) {
     const { sensitivity, strictOctave, latency } = getSettings();
-    R.take = saving() ? new Take({ song: piece.id, title: piece.title, mode: m, method: METHODS[method].label, sync, room: setupStamp(), lifts: lifts(), hand: listen, tempo: Math.round(piece.tempo * (m === 'flow' ? speed : 1)), settings: { sensitivity, strictOctave, latency }, mic: A.micInfo(), device: navigator.userAgent }) : null;
+    R.take = saving() ? new Take({ song: piece.id, title: piece.title, mode: m, method: METHODS[method].label, sync, room: setupStamp(), learning: switches().learning, ghost_check: switches().ghosts, lifts: switches().learning ? lifts() : {}, hand: listen, tempo: Math.round(piece.tempo * (m === 'flow' ? speed : 1)), settings: { sensitivity, strictOctave, latency }, mic: A.micInfo(), device: navigator.userAgent }) : null;
   }
   function endTake(finished, score) {
     const take = R.take;
@@ -117,7 +119,7 @@ export default function Player({ piece, onExit, next, sync }) {
   function goTo(i) {
     R.cur = i;
     R.advAt = performance.now();
-    R.striker.reset(R.targets[i]?.midis || [], { strict: getSettings().strictOctave, prevPcs: R.prevPcs || new Set(), method });
+    R.striker.reset(R.targets[i]?.midis || [], { strict: getSettings().strictOctave, prevPcs: R.prevPcs || new Set(), ringing: new Set(R.played.filter((x) => R.advAt - x.at < RINGS).map((x) => x.p)), method });
     setSeen([]);
     setHint(false);
     setCur(i);
@@ -128,6 +130,8 @@ export default function Player({ piece, onExit, next, sync }) {
     const i = R.cur;
     R.take?.close(how, heard);
     R.prevPcs = new Set(R.targets[i].pcs);
+    const at = performance.now();
+    R.played = [...R.played.filter((x) => at - x.at < RINGS), ...R.targets[i].pcs.map((p) => ({ p, at }))];
     setStatus((s) => ({ ...s, [i]: 'ok' }));
     const k = R.order.indexOf(i);
     if (k + 1 >= R.order.length) finish();
@@ -151,7 +155,7 @@ export default function Player({ piece, onExit, next, sync }) {
     R.demo = false;
     R.mode = m;
     setMode(m);
-    R.wrongs = 0; R.missed = {}; R.prevPcs = new Set(sync ? [pc(sync.midi)] : []); R.lastWrong = 0;
+    R.wrongs = 0; R.missed = {}; R.played = sync ? [{ p: pc(sync.midi), at: performance.now() }] : []; R.prevPcs = new Set(sync ? [pc(sync.midi)] : []); R.lastWrong = 0;
     R.start = performance.now();
     if (!order.length) return;
     await ensureMic();

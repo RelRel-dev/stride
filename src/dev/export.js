@@ -10,6 +10,7 @@ export function roomText(room) {
   if (!room) return 'Setup not recorded';
   return [room.piano, `volume ${room.volume} of 10`, `surround ${room.surround ? 'on' : 'off'}`, `iPad ${room.ipad.orientation}, near ${room.ipad.near_key}, ${room.ipad.depth}, tilted ${room.ipad.tilt_deg}°`].filter(Boolean).join(' · ');
 }
+export const runText = (d) => [d.method, d.learning === undefined ? '' : `learning ${d.learning ? 'on' : 'off'}`, d.ghost_check === undefined ? '' : `ghost block ${d.ghost_check ? 'on' : 'off'}`].filter(Boolean).join(' · ');
 export function headline(row, keys) {
   const r = strideReport(row, keys), k = r.against_real_keys, real = typeof k === 'object' ? k : null;
   return [
@@ -43,7 +44,8 @@ export function sheet(row, keys) {
   put(row.title, 40, 34, 28, P.ink, 600);
   put(`${new Date(row.started_at).toLocaleString()} · ${row.mode} mode${row.finished ? '' : ' · stopped early'}`, 40, 60, 15, P.ink2);
   put(roomText(row.detail.room), 40, 82, 15, P.ink2);
-  y += 104;
+  put(runText(row.detail), 40, 104, 15, P.ink2);
+  y += 126;
   headline(row, keys).forEach(([k, v], i) => { put(k, 40 + i * 222, 14, 13, P.ink2); put(v, 40 + i * 222, 42, 22, P.ink, 600); });
   y += 64;
   for (const c of [pitchChart(P, row, keys), speedChart(P, row), lagChart(P, row)]) if (c) { place(c, 20); y += c.h + 8; }

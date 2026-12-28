@@ -1,6 +1,8 @@
 // Stride's ears learn the room. Some keys always reach the mic weaker than others (the speaker, the stand, where the
 // iPad sits), so each time a note is counted Stride remembers how strong that key came through, and goes easier on
 // the constantly weak ones when it's waiting for them (weakButReal in striker.js). Only a few numbers per key, kept on this device. Nothing is sent anywhere.
+import { switches } from './switches.js';
+
 const KEY = 'stride.ears';
 const ENOUGH = 4;       // times a key must be heard before it can be lifted
 const KEYS_ENOUGH = 5;  // and how many keys must be known before "weak" means anything
@@ -27,7 +29,7 @@ export function setRoom(name = 'home') {
 
 // strength is what the mic heard, before any lift, so a lift can never feed itself.
 export function learn(midi, strength) {
-  if (!(strength > 0)) return;
+  if (!(strength > 0) || !switches().learning) return; // off means off: nothing learned, nothing used
   const db = 20 * Math.log10(strength), k = (here()[midi] ||= { n: 0, db: 0 });
   k.n++;
   k.db = +(k.db + (db - k.db) * Math.max(1 / k.n, SLOWEST)).toFixed(2);
@@ -43,7 +45,9 @@ export function lifts() {
   for (const [m, k] of known) { const lift = Math.min(MOST, (usual - k.db) * SHARE); if (lift >= 1) out[m] = +lift.toFixed(1); }
   return out;
 }
+const NONE = new Float32Array(101).fill(1);
 export function gainTable() {
+  if (!switches().learning) return NONE;
   if (!gains) { gains = new Float32Array(101).fill(1); for (const [m, db] of Object.entries(lifts())) if (m <= 100) gains[m] = 10 ** (db / 20); }
   return gains;
 }

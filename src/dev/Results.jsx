@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Page } from '../screens/Screens.jsx';
 import { useDev } from './DevCorner.jsx';
 import { DARK, fftChart, lagChart, pitchChart, speedChart, strikesWithFft, telling, wantAt } from './charts.js';
-import { giveFiles, headline, makeFiles, roomText } from './export.js';
+import { giveFiles, headline, makeFiles, roomText, runText } from './export.js';
 
 const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -53,7 +53,7 @@ function Take({ data }) {
         <button className="primary sm" onClick={send}>{files ? 'Save files' : 'Export'}</button>
         <span className="look" role="status">{note || 'A picture of these graphs, plus spreadsheets of the notes, strikes and FFTs'}</span>
       </div>
-      <p className="fine">{roomText(row.detail.room)}</p>
+      <p className="fine">{roomText(row.detail.room)}<br />{runText(row.detail)}</p>
       <dl className="stats">{headline(row, keys).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {charts.map((c, i) => <Chart key={i} chart={c} />)}
       {strike ? (

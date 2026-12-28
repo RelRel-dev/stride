@@ -92,7 +92,7 @@ export function strideReport(row, keyRows = []) {
   const caught = { expected_note_check: ok.filter((n) => n.by === 'expected').length, plain_pitch_backup: ok.filter((n) => n.by === 'pitch').length };
   return {
     ...strideSummary(row),
-    setup: { method: d.method, hand: d.hand, tempo: d.tempo, settings: d.settings, mic: d.mic, device: d.device },
+    setup: { method: d.method, learning: d.learning, ghost_check: d.ghost_check, went_easier_on: d.lifts && Object.keys(d.lifts).length ? d.lifts : undefined, hand: d.hand, tempo: d.tempo, settings: d.settings, mic: d.mic, device: d.device },
     typical_ms_per_note: typical,
     typical_mic_lag_ms: middle(ok.map((n) => n.lag).filter(Number.isFinite)),
     caught_by: caught,

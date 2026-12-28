@@ -6,6 +6,7 @@
 // not just an overtone of something else.
 import { pc } from '../music/theory.js';
 import { gainTable } from './ears.js';
+import { switches } from './switches.js';
 
 const HIST = 12; // ~300 ms of frames to measure a rise against
 
@@ -27,7 +28,8 @@ export function sounding(f, midi) {
 export class Striker {
   constructor() { this.reset([]); }
 
-  reset(midis, { strict = false, prevPcs = new Set(), at = performance.now(), method = 'both' } = {}) {
+  reset(midis, { strict = false, prevPcs = new Set(), ringing = new Set(), at = performance.now(), method = 'both' } = {}) {
+    this.ringing = ringing; // pitches played in the last few seconds
     this.method = method;
     this.midis = midis;
     this.pcs = [...new Set(midis.map(pc))];
@@ -65,6 +67,11 @@ export class Striker {
     });
   }
 
+  // Old notes swell and fade as they ring, and a swell can look like a new note. So a pitch that was played moments ago
+  // only counts again once something has really been hit. On real takes every played note came with a hit, and every
+  // ghost note was an old one ringing with no hit at all.
+  justRinging(f, p) { return switches().ghosts && this.ringing.has(p) && !(f.onset >= this.at - 60); }
+
   // Returns true when something new got struck.
   update(f) {
     if (f.muted || f.t < this.at) return false;
@@ -94,7 +101,7 @@ export class Striker {
         const r = this.rising[p];
         this.peakRms[p] = Math.max(this.peakRms[p] || 0, f.rms);
         const held = f.t - r >= 110 && f.rms >= this.peakRms[p] * 0.3 && v >= (this.riseLo[p] || 0) * 1.5;
-        if (held && (weak || (real && v >= this.maxEx * (this.chord ? 0.12 : 0.3)))) { this.struck.add(p); this.by = 'expected'; changed = true; delete this.rising[p]; }
+        if (held && !this.justRinging(f, p) && (weak || (real && v >= this.maxEx * (this.chord ? 0.12 : 0.3)))) { this.struck.add(p); this.by = 'expected'; changed = true; delete this.rising[p]; }
       }
     }
     if (this.method === 'expected') return changed;
@@ -104,7 +111,7 @@ export class Striker {
       const y = this.yin[p];
       y.pk = Math.max(y.pk, f.rms);
       if (f.t - y.t > 420 || f.rms < y.pk * 0.3) { delete this.yin[p]; continue; }
-      if (f.t - y.t >= 110 && f.midi != null && pc(f.midi) === p && !this.struck.has(p)) { this.struck.add(p); this.by = 'pitch'; changed = true; delete this.yin[p]; }
+      if (f.t - y.t >= 110 && f.midi != null && pc(f.midi) === p && !this.struck.has(p) && !this.justRinging(f, p)) { this.struck.add(p); this.by = 'pitch'; changed = true; delete this.yin[p]; }
     }
     if (f.midi != null) {
       const p = pc(f.midi);

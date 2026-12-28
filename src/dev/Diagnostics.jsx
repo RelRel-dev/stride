@@ -9,6 +9,7 @@ import { canReadKeys } from './keys.js';
 import { setOn, signOut } from './saver.js';
 import { pickRoom } from './setup.js';
 import { forget, heardCount, lifts } from '../audio/ears.js';
+import { flip, switches } from '../audio/switches.js';
 import Setup from './Setup.jsx';
 import { TESTS, makeTest } from './tests.js';
 
@@ -16,11 +17,16 @@ import { TESTS, makeTest } from './tests.js';
 function Ears() {
   const [, again] = useState(0);
   pickRoom();
-  const n = heardCount(), up = Object.entries(lifts()).sort((a, b) => b[1] - a[1]);
+  const on = switches(), n = heardCount(), up = Object.entries(lifts()).sort((a, b) => b[1] - a[1]);
   return (
     <section aria-label="What the mic has learned">
+      <h3>Mic experiments</h3>
+      <label className="tog"><input type="checkbox" checked={on.learning} onChange={(e) => { flip('learning', e.target.checked); again((x) => x + 1); }} /> Learn weak keys</label>
+      <p className="fine">Off: it doesn’t learn and doesn’t use what it learned before.</p>
+      <label className="tog"><input type="checkbox" checked={on.ghosts} onChange={(e) => { flip('ghosts', e.target.checked); again((x) => x + 1); }} /> Block ghost notes</label>
+      <p className="fine">A note that was just played only counts again after a real hit, not while it’s still ringing.</p>
       <h3>What the mic has learned here</h3>
-      <p>{up.length ? `Going easier on ${up.map(([m, db]) => `${midiLabel(+m)} (${Math.round(db)} dB weak)`).join(', ')}.` : n ? 'No key stands out as weak yet.' : 'Nothing yet for this setup. Play a test and it starts learning.'}</p>
+      <p>{!on.learning ? `Learning is off.${n ? ' What it knew is kept for when you turn it back on.' : ''}` : up.length ? `Going easier on ${up.map(([m, db]) => `${midiLabel(+m)} (${Math.round(db)} dB weak)`).join(', ')}.` : n ? 'No key stands out as weak yet.' : 'Nothing yet for this setup. Play a test and it starts learning.'}</p>
       {n > 0 && <p className="fine">From {n} counted notes. Moving the iPad or changing the volume or surround starts a new lesson. <button className="linkish" onClick={() => { forget(); again((x) => x + 1); }}>Forget this one</button></p>}
     </section>
   );
