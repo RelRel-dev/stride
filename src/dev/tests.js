@@ -15,4 +15,4 @@ export const TESTS = [
     }),
   },
 ];
-export const makeTest = (t) => { const p = t.make(); return { ...p, listen: t.both ? 'both' : 'rh', mode: 'wait' }; };
+export const makeTest = (t, method = 'both') => { const p = t.make(); return { ...p, method, listen: t.both ? 'both' : 'rh', mode: 'wait' }; };

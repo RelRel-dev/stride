@@ -4,7 +4,7 @@ import Circle from './Circle.jsx';
 import { targetFor, xAt } from '../music/piece.js';
 import { pc, midiLabel, noteLabel, keyLabel, pretty, chordCirclePos, keyCircleIdx, PC_NAMES } from '../music/theory.js';
 import * as A from '../audio/engine.js';
-import { Striker } from '../audio/striker.js';
+import { METHODS, Striker } from '../audio/striker.js';
 import { Take } from '../dev/take.js';
 import { setupStamp } from '../dev/setup.js';
 import { save, saving } from '../dev/saver.js';
@@ -14,6 +14,7 @@ import { getSettings, setSettings, recordBest, getBest, getOff, setOff } from '.
 const EARLY = 260, LATE = 330; // ms timing window in flow mode
 
 export default function Player({ piece, onExit, next, sync }) {
+  const method = METHODS[piece.method] ? piece.method : 'both'; // only Diagnostics sets it
   const settings = useMemo(getSettings, []);
   const dev = useDev();
   const hasRh = piece.slices.some((s) => s.rh && !s.rh.rest);
@@ -56,7 +57,7 @@ export default function Player({ piece, onExit, next, sync }) {
   }
   function startTake(m) {
     const { sensitivity, strictOctave, latency } = getSettings();
-    R.take = saving() ? new Take({ song: piece.id, title: piece.title, mode: m, method: 'expected note, pitch as backup', sync, room: setupStamp(), hand: listen, tempo: Math.round(piece.tempo * (m === 'flow' ? speed : 1)), settings: { sensitivity, strictOctave, latency }, mic: A.micInfo(), device: navigator.userAgent }) : null;
+    R.take = saving() ? new Take({ song: piece.id, title: piece.title, mode: m, method: METHODS[method].label, sync, room: setupStamp(), hand: listen, tempo: Math.round(piece.tempo * (m === 'flow' ? speed : 1)), settings: { sensitivity, strictOctave, latency }, mic: A.micInfo(), device: navigator.userAgent }) : null;
   }
   function endTake(finished, score) {
     const take = R.take;
@@ -104,7 +105,7 @@ export default function Player({ piece, onExit, next, sync }) {
   function goTo(i) {
     R.cur = i;
     R.advAt = performance.now();
-    R.striker.reset(R.targets[i]?.midis || [], { strict: getSettings().strictOctave, prevPcs: R.prevPcs || new Set() });
+    R.striker.reset(R.targets[i]?.midis || [], { strict: getSettings().strictOctave, prevPcs: R.prevPcs || new Set(), method });
     setSeen([]);
     setHint(false);
     setCur(i);
@@ -231,7 +232,7 @@ export default function Player({ piece, onExit, next, sync }) {
       if (tMs - EARLY > f.t) break;
       if (F.hit[i] !== undefined) continue;
       const st = (F.open[i] ||= Object.assign(new Striker(), {}));
-      if (!st.armed) { st.reset(R.targets[i].midis, { strict: getSettings().strictOctave, at: Math.max(tMs - EARLY, F.after || 0) }); st.armed = true; }
+      if (!st.armed) { st.reset(R.targets[i].midis, { strict: getSettings().strictOctave, at: Math.max(tMs - EARLY, F.after || 0), method }); st.armed = true; }
       if (st.update(f) && st.done) {
         F.hit[i] = Math.max(-EARLY, Math.min(LATE, f.t - tMs - 40));
         setStatus((s) => ({ ...s, [i]: 'ok' }));
