@@ -51,6 +51,7 @@ export default function Diagnostics({ nav }) {
           {err && <p className="err" role="alert">{err}</p>}
           <section className="tiles">
             {TESTS.map((t) => <button key={t.id} className="tile" onClick={() => start(t)}><b>{t.name}</b><span>{t.sub}</span></button>)}
+            <button className="tile" onClick={() => nav.go('results')}><b>Results</b><span>Graphs of each take, with the FFT, to look at or export</span></button>
             {canReadKeys() && <button className="tile" onClick={() => nav.go('keys')}><b>Record piano keys</b><span>On the laptop, with the piano plugged in by USB</span></button>}
           </section>
           <Setup />

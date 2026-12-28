@@ -340,7 +340,7 @@ function tick(buf, spec) {
   const frame = {
     t: now, rms, level, gate, midi: stable ? midi : null, raw: midi, cents, clarity, onset: state.onset, muted,
     chord, chordLow: chord?.low ?? null,
-    tonal: !!tonal, tone: an.tone, picks, sal: an.sal, pcSal: an.pcSal, ex: an.ex, pcEx: an.pcEx, peak: pk,
+    tonal: !!tonal, tone: an.tone, picks, sal: an.sal, pcSal: an.pcSal, ex: an.ex, pcEx: an.pcEx, peak: pk, db: spec, binHz: c.sampleRate / freqAn.fftSize,
   };
   for (const fn of listeners) fn(frame);
 }

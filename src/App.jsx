@@ -7,6 +7,7 @@ import Chords from './screens/Chords.jsx';
 import NameChord from './screens/NameChord.jsx';
 import Sheet from './screens/Sheet.jsx';
 import Diagnostics from './dev/Diagnostics.jsx';
+import Results from './dev/Results.jsx';
 import Keys from './dev/Keys.jsx';
 
 export default function App() {
@@ -34,6 +35,7 @@ export default function App() {
     case 'tech': view = <Techniques nav={nav} />; break;
     case 'prog': view = <Progressions nav={nav} />; break;
     case 'dev': view = <Diagnostics nav={nav} />; break;
+    case 'results': view = <Results nav={nav} />; break;
     case 'keys': view = <Keys nav={nav} />; break;
     case 'settings': view = <Settings nav={nav} />; break;
     default: view = <Home nav={nav} />;
